@@ -52,6 +52,7 @@ The environment variable names (`DIRECTORY_API_KEY`, `GITLAB_TOKEN`, `SMTP_PASSW
 ## 5. First run checklist
 
 - [ ] Open the portal: SSO through IAP, top bar counter shows `assigned / total`.
+- [ ] Links of `config/policy.yaml` filled in for your organization (training, usage policy, guides): each one set shows up in the top bar, the landing page or the e-mails; a placeholder or non-`https` value stops the start ([[Configuration]]).
 - [ ] Super admin → *Observability* → **Force subscription refresh**: the active order appears with its dates and seats.
 - [ ] Existing licenses (assigned before the portal) appear as **GOOGLE_ONLY deviations** → *Back-port* them (or let them be removed by the 7-day rule).
 - [ ] *Admin → GPS codes*: load the GPS codes allowed for automatic approval (otherwise every request is escalated).

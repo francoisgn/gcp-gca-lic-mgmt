@@ -2,6 +2,7 @@ package policy
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -94,5 +95,33 @@ func TestExternalAccountsAndNotifications(t *testing.T) {
 	}
 	if _, err := Parse([]byte("unknown_key: 1")); err == nil {
 		t.Fatal("unknown key accepted")
+	}
+}
+
+// Links are optional; a non-empty one must be an absolute https URL outside
+// the placeholder domains, so that a forgotten sample value stops the start.
+func TestLinksValidation(t *testing.T) {
+	p, err := Parse([]byte(`links: {user_guide: " https://docs.portal.test/guide ", admin_guide: "", support: "https://EXAMPLE.community/x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Links.UserGuide != "https://docs.portal.test/guide" || p.Links.AdminGuide != "" || p.Links.Training != "" {
+		t.Fatalf("links = %+v", p.Links)
+	}
+	for _, c := range []struct{ key, value, want string }{
+		{"training", "http://learning.portal.test/gca", "absolute https URL"},
+		{"user_guide", "/guides/user", "absolute https URL"},
+		{"user_guide", "docs.portal.test/guide", "absolute https URL"},
+		{"admin_guide", "https:///guide", "absolute https URL"},
+		{"support", "mailto:support@portal.test", "absolute https URL"},
+		{"usage_policy", "https://example.com/policy", "placeholder domain"},
+		{"ai_usage_training", "https://learning.example.org/ai", "placeholder domain"},
+		{"vscode_guide", "https://Docs.Intranet.Example.NET:8443/x", "placeholder domain"},
+		{"admin_guide", "https://example.com./guide", "placeholder domain"},
+	} {
+		_, err := Parse([]byte("links: {" + c.key + ": \"" + c.value + "\"}"))
+		if err == nil || !strings.Contains(err.Error(), "links."+c.key) || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s = %q: error = %v, want %q", c.key, c.value, err, c.want)
+		}
 	}
 }

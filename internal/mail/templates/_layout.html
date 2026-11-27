@@ -13,6 +13,15 @@
 <tr><td style="padding:8px 32px 32px 32px;font-size:15px;line-height:1.6;">
 {{end}}
 {{define "footer"}}
+{{with .Links.UserGuide}}<p style="margin-top:24px;font-size:13px;color:#a6adc8;">Please refer to the <a href="{{.}}" style="color:#8fcfba;">user guide</a> for requirements, expiry rules, escalation contacts and IDE configuration.</p>
+{{end -}}
+{{template "closing" .}}
+{{end}}
+{{/* Administrator e-mails: same closing, without the user guide sentence. */}}
+{{define "footer_admin"}}
+{{template "closing" .}}
+{{end}}
+{{define "closing" -}}
 <p style="margin-top:32px;font-size:13px;color:#7f849c;">Open the portal: <a href="{{.PortalURL}}" style="color:#8fcfba;">{{.PortalURL}}</a><br>This is an automated message, please do not reply.</p>
 </td></tr></table></td></tr></table></body></html>
-{{end}}
+{{- end}}

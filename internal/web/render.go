@@ -14,6 +14,7 @@ import (
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/auth"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/config"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/domain"
+	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/policy"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/service"
 )
 
@@ -35,8 +36,9 @@ type Page struct {
 	GoogleFake bool
 	Version    string
 	Year       int
-	Data       any // page specific
-	JSON       any // serialised into <script type="application/json" id="page-data">
+	Links      policy.Links // top bar: "Help" (user guide), "Admin guide" (admins)
+	Data       any          // page specific
+	JSON       any          // serialised into <script type="application/json" id="page-data">
 }
 
 // DevUser is a preset identity of the development switcher.
@@ -93,6 +95,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	p.GoogleFake = s.cfg.GoogleMode == "fake"
 	p.Version = s.version
 	p.Year = time.Now().Year()
+	p.Links = s.svc.Policy.Links
 	if p.User.Email != "" {
 		p.Counter = s.svc.Counter(r.Context())
 		if p.User.Role.IsAdmin() {

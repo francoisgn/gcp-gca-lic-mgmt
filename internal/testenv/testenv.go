@@ -48,7 +48,7 @@ buffer_max_attempts: 5
 questions:
   - {id: use_case, label: "Main use case", type: select, required: true, options: [Dev, Data]}
   - {id: justification, label: "Business justification", type: textarea, required: true, min_length: 10}
-links: {training: "https://learning.example.com/gca"}
+links: {training: "https://learning.portal.test/gca"}
 `
 
 // Env is a wired test environment.

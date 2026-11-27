@@ -9,3 +9,6 @@ Hello {{.Name}},
 {{if .Comment}}  Comment           : {{.Comment}}
 {{end}}
 Review it in the portal: {{.PortalURL}}/admin#approvals
+{{- with .Links.AdminGuide}}
+Administrator guide: {{.}}
+{{- end}}

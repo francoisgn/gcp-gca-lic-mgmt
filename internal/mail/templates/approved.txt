@@ -6,3 +6,4 @@ Hello {{.Name}},
 You will receive another e-mail as soon as your license is active.
 
 Portal: {{.PortalURL}}
+{{- template "user_guide" .}}

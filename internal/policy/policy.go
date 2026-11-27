@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -70,13 +71,58 @@ type Recheck struct {
 // On reports whether the re-check is enabled (default: yes).
 func (r Recheck) On() bool { return r.Enabled == nil || *r.Enabled }
 
-// Links are external URLs displayed in the UI and in e-mails.
+// Links are external URLs displayed in the UI and in e-mails. Every link is
+// optional: an empty link is simply not rendered. A non-empty link must be an
+// absolute https URL outside the documentation placeholder domains (see
+// validate).
 type Links struct {
 	Training        string `yaml:"training"`          // Gemini Code Assist training
 	AIUsageTraining string `yaml:"ai_usage_training"` // company responsible-AI training
 	VSCodeGuide     string `yaml:"vscode_guide"`
 	UsagePolicy     string `yaml:"usage_policy"`
 	Support         string `yaml:"support"`
+	// UserGuide is linked from the footer of every user e-mail and from the
+	// "Help" entry of the top bar.
+	UserGuide string `yaml:"user_guide"`
+	// AdminGuide is shown to administrators only: top bar and escalation e-mail.
+	AdminGuide string `yaml:"admin_guide"`
+}
+
+// placeholderDomains are reserved for documentation (RFC 2606): a link
+// pointing to one of them (or to a subdomain) is a value that was never
+// replaced by the real one.
+var placeholderDomains = []string{"example.com", "example.org", "example.net"}
+
+// validate trims the links and rejects the non-empty ones that are not an
+// absolute https URL or that point to a placeholder domain.
+func (l *Links) validate() error {
+	for _, f := range []struct {
+		key   string
+		value *string
+	}{
+		{"training", &l.Training}, {"ai_usage_training", &l.AIUsageTraining}, {"vscode_guide", &l.VSCodeGuide},
+		{"usage_policy", &l.UsagePolicy}, {"support", &l.Support},
+		{"user_guide", &l.UserGuide}, {"admin_guide", &l.AdminGuide},
+	} {
+		*f.value = strings.TrimSpace(*f.value)
+		if *f.value == "" {
+			continue
+		}
+		u, err := url.Parse(*f.value)
+		if err != nil {
+			return fmt.Errorf("links.%s: invalid URL: %w", f.key, err)
+		}
+		host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+		if u.Scheme != "https" || host == "" {
+			return fmt.Errorf("links.%s: %q is not an absolute https URL", f.key, *f.value)
+		}
+		for _, d := range placeholderDomains {
+			if host == d || strings.HasSuffix(host, "."+d) {
+				return fmt.Errorf("links.%s: %q points to the placeholder domain %s; set the real URL or leave the link empty", f.key, *f.value, d)
+			}
+		}
+	}
+	return nil
 }
 
 // Policy is the parsed policy file.
@@ -161,6 +207,9 @@ func Parse(raw []byte) (*Policy, error) {
 	var err error
 	if p.Eligibility.gpsRe, err = regexp.Compile(p.Eligibility.GPSCodePattern); err != nil {
 		return nil, fmt.Errorf("eligibility.gps_code_pattern: %w", err)
+	}
+	if err := p.Links.validate(); err != nil {
+		return nil, err
 	}
 	seen := map[string]bool{}
 	for _, q := range p.Questions {

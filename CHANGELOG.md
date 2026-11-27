@@ -5,10 +5,12 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 ## [Unreleased]
 
 ### Changed
+- **Links are validated at start-up**: a non-empty link of `policy.yaml` must be an absolute `https` URL and must not point to a placeholder domain (`example.com`, `example.org`, `example.net` and subdomains), otherwise the process refuses to start. The shipped `config/policy.yaml` no longer contains placeholder links: `training`, `ai_usage_training`, `usage_policy` and `support` are empty — **set them for your organization**. An empty link is not rendered (pages and e-mails, HTML and text).
 - Scheduled jobs run as **Cloud Run jobs** (`gcalm job <name>`), executed by Cloud Scheduler through the Cloud Run Admin API; a failed run exits non-zero and is retried by Cloud Run. The HTTP worker (`APP_MODE=worker`) remains available.
 - Terraform creates the Cloud Run service and jobs, then ignores image changes: images are rolled out by CI/CD or `scripts/rollout.sh`.
 
 ### Added
+- **Guide links** in `policy.yaml`: `links.user_guide` (*Help* entry of the top bar, footer of every user e-mail) and `links.admin_guide` (administrators only: top bar and escalation e-mail). Both are empty by default: nothing is displayed.
 - **GitLab CI/CD** (`.gitlab-ci.yml`): lint, vulnerability scan, race tests on PostgreSQL, Terraform validation, secret scan, image to Artifact Registry, rollout to Cloud Run.
 - **Keyless delivery**: Workload Identity Federation for one GitLab project and protected refs, `gcalm-deployer` service account limited to image push and rollout (`deploy/terraform/cicd.tf`).
 - The release workflow fills in a release drafted in the GitHub UI.

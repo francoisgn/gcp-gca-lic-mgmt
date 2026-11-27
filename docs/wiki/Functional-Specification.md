@@ -1,6 +1,6 @@
 # Functional specification
 
-UI language: **English only**. Every page shows the top bar: logo, navigation (*My license*, *Feedback*; *Admin* and *Observability* for admins), **pool counter** `assigned / total` (Google counters, visible to everyone) and the user.
+UI language: **English only**. Every page shows the top bar: logo, navigation (*My license*, *Feedback*; *Admin* and *Observability* for admins), **pool counter** `assigned / total` (Google counters, visible to everyone) and the user. Two optional entries open external guides in a new tab when their link is set in `policy.yaml` (`links`): **Help** (user guide, everyone) and **Admin guide** (admins only). An empty link shows no entry — see [[Configuration]].
 
 ## 1. Landing page
 
@@ -13,7 +13,7 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 | # | Spec ref | Step | Turns green when | Other states |
 |---|---|---|---|---|
 | 1 | a | Identity | "This is me" clicked (e-mail from SSO) | — |
-| 2 | b | Gemini Code Assist training | "Yes, I completed it" | 🔴 "Not yet" → link to the training, process blocked |
+| 2 | b | Gemini Code Assist training | "Yes, I completed it" | 🔴 "Not yet" → link to the training (when `links.training` is set), process blocked |
 | 3 | c | Duration | 7 days · 1 month · 3 months · 6 months · 1 year | — |
 | 4 | d | Usage details | every question valid (questions from `policy.yaml`, each answer unlocks the next) | — |
 | 5 | W | Directory validation | account OK + eligible GPS code | 🔴 functional KO · 🟠 directory timeout (buffer) |
@@ -49,7 +49,7 @@ When the user has no active license, a **Previous licenses** table shows each fo
    - Google too slow → 🟠 buffer, *come back in ~10 minutes* (the seat stays reserved).
 
 ### Confirmation e-mail (step 9)
-Request date, assignment date, planned end · how to set up Gemini Code Assist in VS Code (extension, sign-in, project) · **command-line usage forbidden (Gemini CLI or any terminal / agent tool)** · link to the company AI usage training · reminder of the 7-day rule.
+Request date, assignment date, planned end · how to set up Gemini Code Assist in VS Code (extension, sign-in, project) · **command-line usage forbidden (Gemini CLI or any terminal / agent tool)** · link to the company AI usage training · reminder of the 7-day rule · footer pointing to the user guide. Each link appears only when it is set in `policy.yaml`.
 
 ## 2. Automatic rules
 

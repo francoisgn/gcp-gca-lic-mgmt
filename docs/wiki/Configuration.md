@@ -85,7 +85,27 @@ notifications:                    # false = e-mail not sent (still journaled as 
   request_escalated: true
   admin_new_escalation: true
   # … see the Notifications page
+
+links:                            # every link is optional: empty = not rendered
+  training: ""                    # "Open the training" button of the form (step 2)
+  ai_usage_training: ""           # usage rules (landing page) and confirmation e-mail
+  vscode_guide: "https://developers.google.com/gemini-code-assist/docs/set-up-gemini"
+  usage_policy: ""                # usage rules (landing page) and confirmation e-mail
+  support: ""
+  user_guide: ""                  # "Help" entry of the top bar + footer of every user e-mail
+  admin_guide: ""                 # administrators only: top bar entry + escalation e-mail
 ```
+
+#### Links
+
+| Rule | Detail |
+|---|---|
+| Optional | An empty (or missing) link renders **nothing**: no menu entry, no button, no empty `href`; a sentence that carried a link keeps its wording without it; text e-mails keep no blank line. |
+| Validated at start-up | A non-empty link must be an **absolute `https` URL**. |
+| No placeholder | A link whose host is `example.com`, `example.org`, `example.net` or one of their subdomains is refused: a sample value that was never replaced must not reach users. |
+| Failure mode | The policy is rejected: the process **refuses to start** (web, worker and jobs) with a message naming the key, e.g. `links.support: "https://support.example.com/gca" points to the placeholder domain example.com; set the real URL or leave the link empty`. The repository test that loads `config/policy.yaml` fails the same way, so CI catches it before a deployment. |
+
+The shipped `config/policy.yaml` therefore contains empty values for the organization-specific links: fill them in for your organization.
 
 ## Environment variables
 

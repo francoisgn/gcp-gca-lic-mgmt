@@ -209,3 +209,40 @@ func TestInventoryAPI(t *testing.T) {
 		t.Fatalf("back-port all: HTTP %d %v", code, v)
 	}
 }
+
+// The guides are external links of the top bar: "Help" for everyone, "Admin
+// guide" for administrators only, and nothing at all while a link is empty.
+func TestTopBarGuideLinks(t *testing.T) {
+	ts, e := newServer(t)
+	const help, adminGuide = `<a href="https://docs.portal.test/user-guide" target="_blank" rel="noopener">Help</a>`,
+		`<a href="https://docs.portal.test/admin-guide" target="_blank" rel="noopener">Admin guide</a>`
+	for _, u := range []string{"jane.doe@example.com", "alex.martin@example.com"} {
+		_, body := get(t, ts, u, "/")
+		if strings.Contains(body, ">Help<") || strings.Contains(body, "Admin guide") || strings.Contains(body, `href=""`) {
+			t.Errorf("%s: guide entry rendered with empty links", u)
+		}
+	}
+	e.Policy.Links.UserGuide, e.Policy.Links.AdminGuide = "https://docs.portal.test/user-guide", "https://docs.portal.test/admin-guide"
+	for _, c := range []struct {
+		user, path string
+		admin      bool
+	}{
+		{"jane.doe@example.com", "/", false},
+		{"jane.doe@example.com", "/feedback", false},
+		{"jane.doe@example.com", "/admin", false}, // 403 page
+		{"alex.martin@example.com", "/", true},
+		{"alex.martin@example.com", "/admin", true},
+		{"super.admin@example.com", "/observability", true},
+	} {
+		_, body := get(t, ts, c.user, c.path)
+		if !strings.Contains(body, help) {
+			t.Errorf("%s %s: Help entry missing", c.user, c.path)
+		}
+		if got := strings.Contains(body, adminGuide); got != c.admin {
+			t.Errorf("%s %s: Admin guide entry = %v, want %v", c.user, c.path, got, c.admin)
+		}
+		if !c.admin && strings.Contains(body, "admin-guide") {
+			t.Errorf("%s %s: administrator guide URL leaked to a user", c.user, c.path)
+		}
+	}
+}

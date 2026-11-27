@@ -144,6 +144,9 @@ hr { border: 0; border-top: 1px solid var(--border); margin: var(--s-6) 0; }
 .nav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
 .nav a[aria-current="page"] { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .nav .badge { margin-left: 2px; }
+/* With the guide entries ("Help", "Admin guide") the bar is denser: entries
+   never wrap and the secondary labels fold earlier. */
+.topbar--guides .nav a, .topbar--guides .user__meta { white-space: nowrap; }
 .topbar__spacer { flex: 1; }
 
 /* Pool counter pill */
@@ -173,6 +176,12 @@ hr { border: 0; border-top: 1px solid var(--border); margin: var(--s-6) 0; }
 .user__name { font-weight: 500; font-size: 14px; }
 .user__role { font-size: 12px; color: var(--text-muted); }
 
+@media (max-width: 1400px) { .topbar--guides .pool__label { display: none; } }
+@media (max-width: 1240px) { .topbar--guides .user__meta { display: none; } }
+@media (max-width: 1160px) {
+  .topbar--guides .topbar__inner { height: auto; flex-wrap: wrap; padding-top: var(--s-3); padding-bottom: var(--s-3); gap: var(--s-3); }
+  .topbar--guides .nav { order: 3; width: 100%; overflow-x: auto; }
+}
 @media (max-width: 1080px) {
   .user__meta, .pool__label { display: none; }
 }

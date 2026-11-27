@@ -133,14 +133,16 @@
     <li>When prompted, select the Google Cloud project given in your confirmation e-mail.</li>
     <li>Open a file and start coding: completions appear inline, the chat is in the side panel.</li>
   </ol>
-  <a href="{{.Links.VSCodeGuide}}" target="_blank" rel="noopener">Official set-up guide</a>
+  {{- with .Links.VSCodeGuide}}
+  <a href="{{.}}" target="_blank" rel="noopener">Official set-up guide</a>
+  {{- end}}
 </details>
 <details class="disclosure">
   <summary>Usage rules</summary>
   <ul class="rules">
     <li><strong class="text-ko">Command-line usage is forbidden</strong>: do not use this license with Gemini CLI or any terminal / agent tool. IDE usage only.</li>
-    <li>Follow the <a href="{{.Links.UsagePolicy}}" target="_blank" rel="noopener">generative-AI usage policy</a>.</li>
-    <li>Complete the <a href="{{.Links.AIUsageTraining}}" target="_blank" rel="noopener">company AI usage training</a> if not done yet.</li>
+    <li>Follow the {{if .Links.UsagePolicy}}<a href="{{.Links.UsagePolicy}}" target="_blank" rel="noopener">generative-AI usage policy</a>{{else}}generative-AI usage policy{{end}}.</li>
+    <li>Complete the {{if .Links.AIUsageTraining}}<a href="{{.Links.AIUsageTraining}}" target="_blank" rel="noopener">company AI usage training</a>{{else}}company AI usage training{{end}} if not done yet.</li>
     <li>A license not used for {{.UnusedDays}} days is removed automatically and given to the waiting list.</li>
   </ul>
 </details>
