@@ -556,13 +556,7 @@ func (s *Service) Inventory(ctx context.Context, f store.InventoryFilter, offset
 			r.InGoogle = true
 			r.GoogleLastUsage = gu.RecentUsage
 		}
-		last := a.AssignedAt
-		for _, t := range []*time.Time{a.LastUsageAt, r.GoogleLastUsage, a.MigratedAt} {
-			if t != nil && t.After(last) {
-				last = *t
-			}
-		}
-		r.UnusedDays = int(now.Sub(last).Hours() / 24)
+		r.UnusedDays = int(now.Sub(lastActivity(a, r.GoogleLastUsage)).Hours() / 24)
 		v.Rows = append(v.Rows, r)
 	}
 	return v, nil
@@ -583,7 +577,7 @@ func (s *Service) Consumption(ctx context.Context, by string) (*ConsumptionView,
 		return nil, badRequest("Group by \"bu\" or \"gps\".")
 	}
 	days := s.Policy.UnusedDays
-	rows, err := s.DB.Consumption(ctx, by, s.Policy.Accounts.ExternalSuffix, s.Now().AddDate(0, 0, -days))
+	rows, err := s.DB.Consumption(ctx, by, s.Policy.Accounts.ExternalSuffix, store.UnusedSince(s.Now(), days))
 	if err != nil {
 		return nil, err
 	}

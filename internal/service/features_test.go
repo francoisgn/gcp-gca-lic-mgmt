@@ -620,3 +620,68 @@ func TestPurgeAfterOrderSwitch(t *testing.T) {
 		}
 	}
 }
+
+// The inventory filter "Unused for >= N days", the unused counters of the
+// consumption and the mass removal by criteria follow the purge rule: after
+// an order switch they select nobody the purge keeps (the switch date counts
+// as activity), and the same licenses as the purge once unused_days elapsed.
+func TestUnusedFilterFollowsPurgeRule(t *testing.T) {
+	e := testenv.New(t, 5)
+	users := []string{"ann.idle@example.com", "bob.idle@example.com"}
+	for _, u := range users {
+		_, res := e.Request(t, u)
+		mustOutcome(t, res, service.OutcomeAssigned)
+	}
+	setUsage(t, e, users[0], time.Minute) // stored usage on the first day; the other never used
+	e.Clock.Advance(6 * 24 * time.Hour)
+	if _, err := e.Fake.Rollover(5); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Svc.RefreshSubscriptions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f := store.InventoryFilter{UnusedDaysMin: e.Policy.UnusedDays}
+	unused := func(want int, when string) {
+		t.Helper()
+		inv, err := e.Svc.Inventory(ctx, f, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		emails, err := e.DB.InventoryEmails(ctx, f, ".ext", e.Clock.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		cons, err := e.Svc.Consumption(ctx, "bu")
+		if err != nil {
+			t.Fatal(err)
+		}
+		counted := 0
+		for _, r := range cons.Rows {
+			counted += r.Unused
+		}
+		if inv.Total != want || len(emails) != want || counted != want {
+			t.Fatalf("%s: filter=%d mass removal=%d consumption=%d, want %d", when, inv.Total, len(emails), counted, want)
+		}
+	}
+	// 9 days after the assignment, 3 days after the switch: the purge keeps
+	// both licenses, so nothing is unused and a mass removal removes nobody.
+	e.Clock.Advance(3 * 24 * time.Hour)
+	unused(0, "3 days after the switch")
+	if _, err := e.Svc.UnassignByFilter(ctx, "alex.martin@example.com", f, 0); err == nil {
+		t.Fatal("mass removal of an empty selection accepted")
+	}
+	if summary, err := e.Svc.Purge(ctx); err != nil || activeCount(t, e) != 2 {
+		t.Fatalf("purge 3 days after the switch: %s %v", summary, err)
+	}
+	e.Clock.Advance(4*24*time.Hour - time.Hour)
+	unused(0, "1 hour before unused_days after the switch")
+	// unused_days after the switch: the filter lists what the purge removes.
+	e.Clock.Advance(time.Hour)
+	unused(2, "unused_days after the switch")
+	if inv, _ := e.Svc.Inventory(ctx, f, 0); len(inv.Rows) != 2 || inv.Rows[0].UnusedDays != e.Policy.UnusedDays {
+		t.Fatalf("inventory rows: %+v", inv.Rows)
+	}
+	if summary, err := e.Svc.Purge(ctx); err != nil || activeCount(t, e) != 0 {
+		t.Fatalf("purge unused_days after the switch: %s %v", summary, err)
+	}
+}

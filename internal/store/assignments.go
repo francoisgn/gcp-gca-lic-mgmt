@@ -87,13 +87,30 @@ type InventoryFilter struct {
 	BusinessUnits  []string `json:"businessUnits"`
 	GPSCodes       []string `json:"gpsCodes"`
 	Sources        []string `json:"sources"`
-	UnusedDaysMin  int      `json:"unusedDaysMin"`  // no usage for at least N days
+	UnusedDaysMin  int      `json:"unusedDaysMin"`  // no activity for at least N days (see lastActivitySQL)
 	ExpiresInDays  int      `json:"expiresInDays"`  // expires within N days (>0)
 	AssignedBefore string   `json:"assignedBefore"` // YYYY-MM-DD
 	AccountType    string   `json:"accountType"`    // "" | internal | external
 	// DirectoryCheck: CHANGED (directory data changed), INELIGIBLE (no longer
 	// eligible), ERROR (last check failed), UNCHECKED (never checked).
 	DirectoryCheck []string `json:"directoryCheck"`
+}
+
+// lastActivitySQL is the start of the "unused" counter of a license, as far
+// as the database knows it: the most recent of the assignment date, the
+// subscription rollover date and the last usage stored (GREATEST ignores
+// NULLs). It is the database side of the purge rule (service.lastActivity),
+// which also reads the last usage Google reports at that moment: a license
+// the purge keeps because of a database date is never "unused" here. The
+// stored usage follows Google's with the delay of the subscription refresh.
+// The verb is the column prefix ("" or "a.").
+const lastActivitySQL = `GREATEST(%[1]sassigned_at, %[1]smigrated_at, %[1]slast_usage_at)`
+
+// UnusedSince returns the instant at or before which the last activity of a
+// license makes it unused for `days` days at `now` — the comparison of the
+// purge rule (now - last activity >= days x 24 h).
+func UnusedSince(now time.Time, days int) time.Time {
+	return now.Add(-time.Duration(days) * 24 * time.Hour)
 }
 
 // where builds the SQL predicate and arguments of a filter. externalSuffix
@@ -125,7 +142,7 @@ func (f InventoryFilter) where(now time.Time, externalSuffix string) (string, []
 		add("source = ANY(?)", f.Sources)
 	}
 	if f.UnusedDaysMin > 0 {
-		add("COALESCE(last_usage_at, assigned_at) <= ?", now.AddDate(0, 0, -f.UnusedDaysMin))
+		add(fmt.Sprintf(lastActivitySQL, "")+" <= ?", UnusedSince(now, f.UnusedDaysMin))
 	}
 	if f.ExpiresInDays > 0 {
 		add("expires_at <= ?", now.AddDate(0, 0, f.ExpiresInDays))
@@ -182,7 +199,8 @@ type ConsumptionRow struct {
 
 // Consumption groups the active assignments by business unit (by = "bu") or
 // GPS code (by = "gps"). Unused and external use the inventory filter rules,
-// so a row and the inventory filtered on its key give the same numbers.
+// so a row and the inventory filtered on its key give the same numbers;
+// unusedSince comes from UnusedSince.
 func (q Q) Consumption(ctx context.Context, by, externalSuffix string, unusedSince time.Time) ([]ConsumptionRow, error) {
 	key, join, allowlisted := "a.business_unit", "", "false"
 	if by == "gps" {
@@ -191,7 +209,7 @@ func (q Q) Consumption(ctx context.Context, by, externalSuffix string, unusedSin
 		allowlisted = "bool_or(g.code IS NOT NULL)"
 	}
 	return many[ConsumptionRow](ctx, q.db, `SELECT `+key+` AS key, count(*)::int AS licenses,
-		(count(*) FILTER (WHERE COALESCE(a.last_usage_at, a.assigned_at) <= $1))::int AS unused,
+		(count(*) FILTER (WHERE `+fmt.Sprintf(lastActivitySQL, "a.")+` <= $1))::int AS unused,
 		(count(*) FILTER (WHERE $2 <> '' AND right(split_part(a.user_email, '@', 1), length($2::text)) = $2))::int AS external,
 		`+allowlisted+` AS allowlisted
 		FROM license_assignments a `+join+`
