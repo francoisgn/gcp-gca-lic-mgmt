@@ -196,6 +196,9 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 		}
 		a := &store.Assignment{UserEmail: email, SubscriptionID: cur.ID, RequestID: &r.ID, Source: src, Duration: "1M",
 			AssignedAt: at, ExpiresAt: domain.Duration("1M").AddTo(at), Site: r.DirSite, BusinessUnit: r.DirBusinessUnit, GPSCode: r.DirGPSCode}
+		if src == domain.SourceAdmin {
+			a.AssignedBy = ptr("alex.martin@example.com")
+		}
 		if err := s.DB.InsertAssignment(ctx, a); err != nil {
 			return err
 		}

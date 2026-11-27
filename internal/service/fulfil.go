@@ -127,9 +127,7 @@ func (s *Service) fulfilSteps(ctx context.Context, req *store.Request, src domai
 		AssignedAt: now, ExpiresAt: req.Duration.AddTo(now),
 		Site: req.DirSite, BusinessUnit: req.DirBusinessUnit, GPSCode: req.DirGPSCode,
 	}
-	if actor != "" {
-		a.AssignedBy = &actor
-	}
+	a.AssignedBy = assignedBy(req, actor)
 	err = s.DB.Tx(wctx, func(q store.Q) error {
 		// A stale active record (deviation) is closed before the new one.
 		if old, err := q.ActiveAssignment(wctx, email); err == nil {
@@ -327,6 +325,22 @@ func (s *Service) failRequest(ctx context.Context, req *store.Request, stage dom
 	}
 	return &FulfilResult{Outcome: OutcomeFailed, RequestID: req.ID, Steps: s.stepsFor(req, nil),
 		Message: "A technical error prevented the assignment. Please contact an administrator."}, nil
+}
+
+// assignedBy returns the administrator who provides the license of a request
+// being fulfilled, nil for an automatic assignment. It is the administrator
+// acting now (manual assignment, transfer target, approval served at once)
+// or, when the pipeline is resumed later by a job with no actor (waiting list
+// served, buffer retried), the one who approved or created the request. Every
+// record of an administrator-provided license therefore names its provider.
+func assignedBy(req *store.Request, actor string) *string {
+	if actor != "" {
+		return &actor
+	}
+	if req.Decision != nil && *req.Decision == domain.DecisionApproved && req.DecidedBy != nil && *req.DecidedBy != "" {
+		return ptr(*req.DecidedBy)
+	}
+	return nil
 }
 
 // sourceFor returns the waterfall category of a request being fulfilled.

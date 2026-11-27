@@ -20,7 +20,7 @@ Page *Observability* (admins). Data from `/api/obs/*`, charts with Chart.js. Eve
 | No longer eligible | active licenses that would not be auto-approved today |
 | Re-check failed | last re-check in error (+ number never checked yet) |
 | **Consumption** | active licenses per **business unit** or per **GPS code**: count, share of active licenses, unused for ≥ `unused_days`, external accounts; GPS codes outside the allowlist are flagged (admin-approved licenses). Display only, no quota. A line opens the inventory filtered on it (same counts). |
-| Inventory | active licenses by pages of 200 (most recent first, *Previous / Next*), e-mail search, filter chips (incl. account type and directory check), GPS code filter (from *Consumption*), selection and removal (see [[Functional Specification]]) |
+| Inventory | active licenses by pages of 200 (most recent first, *Previous / Next*), source with **by <admin>** for the licenses provided by an administrator, e-mail search, filter chips (incl. account type and directory check), GPS code filter (from *Consumption*), selection and removal (see [[Functional Specification]]) |
 
 Period selector: 14 / 30 / 90 days.
 

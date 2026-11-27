@@ -134,11 +134,24 @@ Limits to know: the `shadow_skip` entries of the recurring jobs repeat at every 
 | Notifications | Journal of the e-mails sent (event, recipient, status SENT / FAILED / DISABLED), *View* shows the text. See [[Notifications]]. |
 | Decisions & audit | Last decisions and the audit log of every admin / system action |
 
+**Assigned-by.** Every license provided by an administrator records who provided it (`license_assignments.assigned_by`), whatever the path:
+
+| Path | `assigned_by` |
+|---|---|
+| Manual assignment (*Assign a license*) | the administrator who assigns |
+| Transfer | the administrator who transfers, on the license of the target |
+| Approval of an escalation | the administrator who approves |
+| Back-port of a Google-only license | the administrator who back-ports |
+| Any of the first three finished later by a job — waiting list served once a seat is free, buffer retried after a Google timeout (including *Retry now* by another administrator) | the administrator who approved or assigned, read from the decision of the request |
+| Automatic assignment (form + directory), whoever retries it | empty |
+
+It is displayed in the inventory (*by <admin>*); the decision itself stays in *Latest decisions* (column *By*) and in the audit log (`request.approve`, `license.assign`, `license.transfer`, `deviation.backport` with their actor). A license requeued by a subscription rollover is a new automatic assignment when it is served again.
+
 ## 4. Observability (admins)
 
 See [[KPIs and Observability]]. Includes:
 - **Consumption** per business unit or GPS code (display only, no quota); a line opens the inventory filtered on it.
-- The **inventory** of assigned licenses, **by pages of 200 rows**: filter chips (site, business unit, source, **account: internal / external**, **directory check: data changed / no longer eligible / check failed / never checked**, unused ≥ 7/14/30 days, expiring within 7/30 days), GPS code filter, e-mail search, selection, **Remove selected** (current page) and **Remove all matching** (every page — mass removal by criteria, refused if the matching count changed since the preview).
+- The **inventory** of assigned licenses, **by pages of 200 rows**: filter chips (site, business unit, source, **account: internal / external**, **directory check: data changed / no longer eligible / check failed / never checked**, unused ≥ 7/14/30 days, expiring within 7/30 days), GPS code filter, e-mail search, selection, **Remove selected** (current page) and **Remove all matching** (every page — mass removal by criteria, refused if the matching count changed since the preview). Under the *Source* badge, **by <admin>** names the administrator who provided the license (see *Assigned-by* below); automatic assignments show nothing.
 
 Directory column: badge of the last monthly re-check (hover = changed fields, reason or error). Actions on the selection: **Re-check directory** (now, instead of waiting for the anniversary) and **Accept directory changes** (the current directory values become the reference, flag cleared).
 

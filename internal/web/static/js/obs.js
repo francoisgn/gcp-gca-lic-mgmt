@@ -342,6 +342,8 @@
 
   /** Inventory label of an assignment source (RECONCILED = back-ported from Google). */
   const sourceLabel = (v) => (v === 'RECONCILED' ? 'back-ported' : v.toLowerCase());
+  /** "Alex Martin" for alex.martin@example.com (administrator who provided a license). */
+  const displayName = (email) => email.split('@')[0].split(/[._-]/).filter(Boolean).map((p) => p[0].toUpperCase() + p.slice(1)).join(' ') || email;
 
   const DIR_LABEL = { CHANGED: 'Data changed', INELIGIBLE: 'No longer eligible', ERROR: 'Check failed', UNCHECKED: 'Never checked' };
 
@@ -451,6 +453,7 @@
           el('td', {}, r.site || '—'),
           el('td', {}, r.businessUnit || '—', r.gpsCode ? el('span', { class: 'sub mono' }, r.gpsCode) : null),
           el('td', {}, el('span', { class: `badge ${r.source === 'AUTO' ? 'badge--ok' : r.source === 'ADMIN' ? 'badge--info' : 'badge--accent'}` }, sourceLabel(r.source)),
+            r.assignedBy ? el('span', { class: 'sub', title: r.assignedBy, 'data-assigned-by': r.assignedBy }, `by ${displayName(r.assignedBy)}`) : null,
             r.backportedAt ? el('span', { class: 'sub' }, `on ${date(r.backportedAt)}`) : null),
           el('td', {}, date(r.assignedAt)),
           el('td', {}, date(r.expiresAt), el('span', { class: 'sub' }, relative(r.expiresAt))),

@@ -389,6 +389,9 @@ func TestBackport(t *testing.T) {
 		a.AssignedAt.Sub(old).Abs() > time.Millisecond || a.LastUsageAt == nil || a.LastUsageAt.Sub(used).Abs() > time.Millisecond {
 		t.Fatalf("back-ported record: %+v %v", a, err)
 	}
+	if a.AssignedBy == nil || *a.AssignedBy != "alex.martin@example.com" {
+		t.Fatalf("back-ported record: assigned_by = %v, want the administrator who back-ported", a.AssignedBy)
+	}
 	if members, _ := e.Creds.Members(ctx); !slices.Contains(members, "kim.legacy@example.com") {
 		t.Errorf("not in the IAM bundle group: %v", members)
 	}
