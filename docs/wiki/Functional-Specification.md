@@ -34,6 +34,10 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 | 🔴 **Directory KO** | functional KO of the directory check, not yet escalated or withdrawn | Reason + *Escalate* / *Withdraw*. |
 | **Case 2 — new** | none of the above | If no seat (Google available − reservations ≤ 0): **red box on faded red background** "Pool exhausted — you will join the waiting list at position #X", then the standard process. |
 
+*Case 0.1 — pending admin*: the escalated request, read-only, while an administrator decides.
+
+![Request waiting for an administrator](images/landing-pending-admin.png)
+
 When the user has no active license, a **Previous licenses** table shows each former license (from, to, duration, end reason: *Unused*, *Expired*, *Admin removal*, *Removed outside the portal*, *Subscription ended*).
 
 ### Standard process
