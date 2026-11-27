@@ -124,7 +124,8 @@ flowchart LR
 | 2 | admin workstation | `terraform apply` → `terraform output gitlab_ci_variables` |
 | 3 | GitLab → *Settings → CI/CD → Variables* | `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`, and `GCP_DEPLOY_TAGS` when present (none is secret; mark them *protected*) |
 | 4 | GitLab → *Settings → Repository* | protect the default branch and the tags `v*` |
-| 5 | runners without Internet | override `GO_IMAGE`, `DOCKER_IMAGE`, `GCLOUD_IMAGE`… with the internal mirror; set `GOPROXY` for the image build |
+| 5 | runners without Internet | set `IMAGE_REGISTRY` to the internal mirror of Docker Hub (one variable for every image; `GO_IMAGE`, `DOCKER_IMAGE`… can still be overridden one by one) and `GCLOUD_IMAGE`; set `GOPROXY` for the image build |
+| 6 | GitLab → *Settings → CI/CD → Variables* (optional) | `DEPLOY_ENVIRONMENT`: name of the GitLab environment recorded by `deploy` (default `gcalm`), see *Hardening notes* |
 
 Docker builds use Docker-in-Docker (privileged runner). Release = push a tag `vX.Y.Z` (changelog section first, as on GitHub).
 
@@ -133,3 +134,50 @@ Docker builds use Docker-in-Docker (privileged runner). Release = push a tag `vX
 - *Build → Pipelines*: every stage green; `deploy` shows the image rolled out.
 - *Cloud Run*: `gcalm-web` → *Revisions* (new revision, 100 % traffic); *Jobs* → `gcalm-*` → the image tag.
 - Rollback: re-run the `deploy` job of the previous tag's pipeline, or `scripts/rollout.sh <previous image> <region>`.
+
+### Hardening notes
+
+Recommendations for shared or small runner fleets and for the delivery jobs. The first four are already in `.gitlab-ci.yml`; the others depend on the runners and on the organization and are left to the operator.
+
+| Topic | Recommendation | In the pipeline |
+|---|---|---|
+| Image registry | Pull every image through an internal mirror or pull-through cache, selected by **one** variable, so that no job depends on a public registry (availability, rate limits) | `IMAGE_REGISTRY` (default `docker.io`) prefixes all Docker Hub images; `GCLOUD_IMAGE` is set separately |
+| Go caches | Cache the Go **build cache** per job type, not only the modules: lint and race tests produce different objects, and a single shared key makes each job overwrite the other's cache | two caches in `.go`: modules keyed by `go.sum`, build cache keyed by `go.sum` + job name |
+| Superseded pipelines | `interruptible: true` on lint and test jobs so that a new push frees the runner; never on a rollout | `default: interruptible: true`, `deploy` is `interruptible: false` |
+| Environment name | The GitLab environment of the deploy job must describe the project it really targets: do not record deployments as `production` when `GCP_PROJECT_ID` is not the production project (dashboards, protected-environment approvals and audits rely on that name) | `DEPLOY_ENVIRONMENT` (default `gcalm`); protect the environment in *Settings → CI/CD → Protected environments* to require an approval |
+| Pull policy | Prefer `if-not-present` to `always` on runners whose image cache is trusted: jobs start faster and survive a registry outage. Pin image tags (already the case) so that a cached image is the expected one | runner configuration (`pull_policy = ["if-not-present"]` in `config.toml`, or `allowed_pull_policies` + `image:pull_policy` per job) — not set here, a job-level policy fails on runners that do not allow it |
+| Terraform | Run `terraform plan` on merge requests and keep `apply` a **manual** job on the default branch, each with a dedicated, least-privilege identity distinct from `gcalm-deployer` | not included (see below) |
+
+**Terraform from CI (not included).** The pipeline only validates the Terraform code (`lint:terraform`); it never plans or applies against a project, and `gcalm-deployer` cannot change the infrastructure. To automate it, add the jobs in your own pipeline along these lines:
+
+- two more service accounts, both keyless through the same workload identity pool: a **planner** with read-only roles and read access to the state bucket, usable from merge request pipelines; an **applier** holding the roles of [[Deployment]] §1, bound to the single subject of the protected default branch (same principle as `deploy_branch`);
+- `plan` on merge requests, saved as an artifact and shown in the merge request; `apply` on the default branch only, `when: manual`, `interruptible: false`, in a protected environment with approval; the job plans again and applies that plan, since the plan of the merge request may be stale;
+- the remote state bucket with versioning and locking; variables files outside the repository (CI/CD *file* variables), never committed.
+
+```yaml
+# Sketch — adapt identities, variables and state before use.
+terraform:plan:
+  stage: test
+  image: { name: $TERRAFORM_IMAGE, entrypoint: [""] }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [deploy/terraform/**/*]
+  script:
+    - cd deploy/terraform && terraform init -input=false
+    - terraform plan -input=false -var-file="$TFVARS_FILE" -out=plan.tfplan
+  artifacts: { paths: [deploy/terraform/plan.tfplan], expire_in: 7 days }
+
+terraform:apply:
+  stage: deploy
+  image: { name: $TERRAFORM_IMAGE, entrypoint: [""] }
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [deploy/terraform/**/*]
+      when: manual
+  interruptible: false
+  environment: { name: $DEPLOY_ENVIRONMENT }
+  script:
+    - cd deploy/terraform && terraform init -input=false
+    - terraform plan -input=false -var-file="$TFVARS_FILE" -out=plan.tfplan
+    - terraform apply -input=false plan.tfplan
+```
