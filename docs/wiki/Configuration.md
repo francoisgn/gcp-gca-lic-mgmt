@@ -112,6 +112,7 @@ The shipped `config/policy.yaml` therefore contains empty values for the organiz
 | Variable | Default | Description |
 |---|---|---|
 | `APP_MODE` | `all` | `web` (portal), `worker` (HTTP job endpoints, alternative to Cloud Run jobs), `all` (dev). Cloud Run jobs run `gcalm job <name>` (one run, then exit). |
+| `MAINTENANCE_PORTAL_HOSTS` / `MAINTENANCE_UMBRELLA_HOSTS` / `MAINTENANCE_RETRY_AFTER` | — / — / `1h` | only with `APP_MODE=maintenance`: the process serves HTTP 503 + `Retry-After` on every path (`/healthz` answers 200) and reads **nothing else** — no database, no secret, no settings file. Comma-separated host names showing the license portal page / the umbrella portal page (any other host: generic page); `Retry-After` as a duration. See [[Deployment]] |
 | `APP_ENV` | `dev` | `prod` forbids dev authentication and demo data, selects `settings.yaml` |
 | `SETTINGS_FILE` | see above | integration settings file |
 | `ROLES_FILE` / `POLICY_FILE` | `config/…` | |
@@ -121,6 +122,7 @@ The shipped `config/policy.yaml` therefore contains empty values for the organiz
 | `DATABASE_URL` | local | PostgreSQL DSN (Cloud Run: unix socket `/cloudsql/...`) — **secret** |
 | `AUTH_MODE` | `dev` | `iap` in production |
 | `IAP_AUDIENCE` | | `/projects/NUMBER/locations/REGION/services/gcalm-web` |
+| `IAP_AUDIENCE` (list) | | several comma-separated audiences are accepted, e.g. the load balancer backend `/projects/NUMBER/global/backendServices/ID` and the Cloud Run service while IAP moves from one to the other |
 | `DEV_DEFAULT_USER` | `jane.doe@example.com` | identity when no dev cookie |
 | `GOOGLE_MODE` | `fake` | `real` = Procurement API |
 | `BILLING_ACCOUNT_ID` | | billing account holding the orders |

@@ -2,6 +2,19 @@ output "portal_url" {
   value = google_cloud_run_v2_service.web.uri
 }
 
+output "load_balancer" {
+  description = "Load balancer exposure (null unless enable_load_balancer): address for the DNS A records, domains, URL map and backend services."
+  value = local.lb ? {
+    ip_address          = google_compute_global_address.lb[0].address
+    domains             = local.lb_domains
+    url_map             = google_compute_url_map.lb[0].name
+    portal_backend      = google_compute_backend_service.web[0].name
+    maintenance_backend = google_compute_backend_service.maintenance[0].name
+    maintenance_service = google_cloud_run_v2_service.maintenance[0].name
+    maintenance_domains = [for name in sort(keys(local.lb_hosts)) : local.lb_hosts[name].domain if local.lb_hosts[name].maintenance]
+  } : null
+}
+
 output "jobs" {
   description = "Cloud Run jobs executed by Cloud Scheduler."
   value       = [for j in google_cloud_run_v2_job.jobs : j.name]

@@ -91,3 +91,39 @@ variable "gitlab_jwks_json" {
   type        = string
   default     = ""
 }
+
+variable "enable_load_balancer" {
+  description = "Expose the portal through an external HTTPS load balancer (custom domain, IAP on the backend service only, request logs, maintenance pages) instead of the Cloud Run URL with built-in IAP."
+  type        = bool
+  default     = false
+}
+
+variable "lb_domain" {
+  description = "Host name of the portal on the load balancer (e.g. gca-licenses.example.com). Required when enable_load_balancer = true; its DNS A record must point to the load balancer address."
+  type        = string
+  default     = ""
+}
+
+variable "lb_umbrella_domain" {
+  description = "Optional second host name served by the same load balancer: the umbrella portal the license portal is published under. Empty: none."
+  type        = string
+  default     = ""
+}
+
+variable "maintenance_portal" {
+  description = "Route lb_domain to the maintenance pages (HTTP 503 + Retry-After). Only with enable_load_balancer."
+  type        = bool
+  default     = false
+}
+
+variable "maintenance_umbrella" {
+  description = "Route lb_umbrella_domain to the maintenance pages (HTTP 503 + Retry-After). Only with enable_load_balancer."
+  type        = bool
+  default     = false
+}
+
+variable "maintenance_retry_after" {
+  description = "Retry-After announced by the maintenance pages, as a Go duration (e.g. 30m, 2h). Empty: 1h."
+  type        = string
+  default     = ""
+}

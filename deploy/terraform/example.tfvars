@@ -13,3 +13,7 @@ alert_email            = "platform-team@example.com"
 # Keyless CI/CD from GitLab (optional): project allowed to deploy, instance URL.
 gitlab_project_path = "platform/gca-license-portal"
 gitlab_url          = "https://gitlab.example.com"
+# Custom domain behind an external HTTPS load balancer (optional; default: Cloud Run URL with built-in IAP).
+# enable_load_balancer = true
+# lb_domain            = "gca-licenses.example.com"
+# maintenance_portal   = false # true: the domain serves the maintenance pages

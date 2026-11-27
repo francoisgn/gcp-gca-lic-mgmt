@@ -34,7 +34,7 @@ terraform init
 terraform apply -var-file=prod.tfvars -var image=$REGION-docker.pkg.dev/$PROJECT/gcalm/gcalm:$VERSION
 ```
 
-Creates: APIs, Artifact Registry, 3 service accounts, custom role + billing account bindings, group bindings on the Gemini project, Cloud SQL (PostgreSQL 16, PITR), secrets, Cloud Run `gcalm-web` (IAP) and one Cloud Run job per scheduled task (`gcalm-*`), IAP access for `portal_users`, Cloud Scheduler jobs, keyless CI/CD from GitLab when `gitlab_project_path` is set (`cicd.tf`), log-based metrics and alert policies.
+Creates: APIs, Artifact Registry, 3 service accounts, custom role + billing account bindings, group bindings on the Gemini project, Cloud SQL (PostgreSQL 16, PITR), secrets, Cloud Run `gcalm-web` (IAP) and one Cloud Run job per scheduled task (`gcalm-*`), IAP access for `portal_users`, optionally the HTTPS load balancer and the maintenance service (`enable_load_balancer`, see below), Cloud Scheduler jobs, keyless CI/CD from GitLab when `gitlab_project_path` is set (`cicd.tf`), log-based metrics and alert policies.
 
 ## 4. Fill the secrets
 
@@ -59,7 +59,52 @@ The environment variable names (`DIRECTORY_API_KEY`, `GITLAB_TOKEN`, `SMTP_PASSW
 - [ ] Request a license with a test account; check the group membership and the confirmation e-mail (*Admin → Notifications*).
 - [ ] *Scheduled jobs* table: every job ran once (*Run now*).
 
+## Optional: custom domain behind a load balancer
+
+By default the portal is the Cloud Run URL with the built-in IAP (nothing to do). Set `enable_load_balancer = true` to publish it on your own domain through an external HTTPS load balancer (`deploy/terraform/lb.tf`):
+
+```mermaid
+flowchart LR
+  U[Browser] -->|HTTPS, managed certificate| FR[Forwarding rule<br/>global address]
+  FR --> UM{URL map<br/>one path matcher per domain}
+  UM -->|normal| BW[Backend service gcalm-web<br/>IAP + request logs]
+  UM -->|maintenance_* = true| BM[Backend service gcalm-maintenance<br/>IAP + request logs]
+  BW --> W[Cloud Run gcalm-web<br/>ingress: internal + load balancer<br/>IAP off on the service]
+  BM --> M[Cloud Run gcalm-maintenance<br/>APP_MODE=maintenance<br/>no database, no secret, no role]
+```
+
+| Variable | Default | Effect |
+|---|---|---|
+| `enable_load_balancer` | `false` | creates the address, managed certificate, URL map, proxies, serverless NEGs, backend services and the maintenance service |
+| `lb_domain` | | host name of the portal (required with the load balancer); also the default `BASE_URL` |
+| `lb_umbrella_domain` | | optional second host name on the same load balancer (an umbrella portal the license portal is published under) |
+| `maintenance_portal` / `maintenance_umbrella` | `false` | route that domain to the maintenance pages |
+| `maintenance_retry_after` | `1h` | `Retry-After` announced by the maintenance pages (`30m`, `2h`…) |
+
+**Single IAP.** On this path Identity-Aware Proxy is enabled on the **backend services only**. The same Terraform update of the Cloud Run service disables its own IAP and restricts its ingress to *internal and load balancer*: the `run.app` URL is never public without IAP. Do not enable IAP on both layers: requests can then fail before they reach the application. The IAP service agent keeps `roles/run.invoker` on the services, `portal_users` receive `roles/iap.httpsResourceAccessor` on the backend services, and the app accepts both audiences (`IAP_AUDIENCE` = backend service, then Cloud Run service) so revisions overlap cleanly during the switch.
+
+**Request logs.** Both backend services log every request (`log_config`, sample rate 1.0): *Logs Explorer* → `resource.type="http_load_balancer"`.
+
+Switching an existing deployment:
+
+1. `terraform apply` with `enable_load_balancer = true` and `lb_domain`. Terraform creates the load balancer first, then updates `gcalm-web` (the `run.app` URL stops answering at that moment).
+2. Create the DNS `A` record of each domain to `terraform output load_balancer` → `ip_address`. The managed certificate becomes active once the record resolves (allow up to an hour): plan the switch accordingly, or lower the DNS TTL beforehand.
+3. Open `https://<lb_domain>`: SSO, then the portal. `BASE_URL` (links in e-mails) follows `lb_domain` unless `base_url` is set.
+
+### Maintenance pages
+
+`gcalm-maintenance` is the same image started with `APP_MODE=maintenance`: every path answers **HTTP 503** with `Retry-After` and a self-contained page (portal page on `lb_domain`, umbrella page on `lb_umbrella_domain`, generic page on any other host); `/healthz` answers 200. It needs no database, no secret and no API: its service account has no role, it scales to zero (512Mi, CPU allocated during requests only) and stays behind IAP. `scripts/rollout.sh` keeps its image current.
+
+Scheduled jobs are **not** stopped by the maintenance pages: pause the Cloud Scheduler jobs separately when the maintenance requires it (database operation, for instance).
+
+| | Planned maintenance | Break-glass (incident) |
+|---|---|---|
+| Trigger | announced window | declared incident, the portal must be closed now |
+| How | merge request setting `maintenance_portal = true` (and / or `maintenance_umbrella`) → `terraform plan` reviewed (only the URL map changes) → `terraform apply` | by hand on the URL map, see [[Runbook]]: export the URL map first (rollback artifact), a second person confirms the change |
+| End | merge request setting the variable back to `false` → plan → apply | re-import the exported URL map, or apply Terraform |
+| Trace | the merge requests | incident record + back-port to Terraform **the same day** (variable set to the state actually deployed, plan shows no difference) |
+
 ## Upgrades
-- **Application**: tag `vX.Y.Z` on the GitLab project → the pipeline builds the image and rolls it out to the service and every job (see [[Continuous Integration]]). By hand: `scripts/rollout.sh <image> <region>`. **Rollback** = roll out the previous image tag. Migrations run automatically at start-up (advisory lock, idempotent).
+- **Application**: tag `vX.Y.Z` on the GitLab project → the pipeline builds the image and rolls it out to the service and every job (see [[Continuous Integration]]). By hand: `scripts/rollout.sh <image> <region>` (also updates `gcalm-maintenance` when it exists). **Rollback** = roll out the previous image tag. Migrations run automatically at start-up (advisory lock, idempotent).
 - **Infrastructure** (Terraform): `terraform plan` / `apply` by an administrator; Terraform ignores the image of the service and jobs after their creation, so an apply never rolls an image back.
 - Roles / policy / settings changes = merge request + new image.

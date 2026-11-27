@@ -1,13 +1,14 @@
 // Command gcalm runs the Gemini Code Assist license portal.
 //
-//	gcalm             serve (APP_MODE=web | worker | all)
+//	gcalm             serve (APP_MODE=web | worker | all | maintenance)
 //	gcalm migrate     apply database migrations and exit
 //	gcalm job <name>  run one scheduled job and exit (Cloud Run jobs)
 //
 // The same image is deployed as the Cloud Run service "gcalm-web" (behind
 // IAP) and as one Cloud Run job per scheduled task, executed by Cloud
 // Scheduler. APP_MODE=worker (HTTP job endpoints) remains available for
-// platforms without Cloud Run jobs.
+// platforms without Cloud Run jobs. APP_MODE=maintenance serves the
+// maintenance pages only: no database, no secret, no configuration file.
 package main
 
 import (
@@ -27,6 +28,7 @@ import (
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/gcp"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/jobs"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/mail"
+	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/maintenance"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/policy"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/roles"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/service"
@@ -48,6 +50,11 @@ func main() {
 }
 
 func run() error {
+	// Maintenance pages: decided before anything is loaded, so the mode
+	// works without database, secrets or settings file.
+	if maintenance.Enabled() && len(os.Args) == 1 {
+		return runMaintenance()
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -141,6 +148,43 @@ func run() error {
 	go func() {
 		slog.Info("listening", "port", cfg.Port, "mode", cfg.Mode, "env", cfg.Env, "settings", cfg.SettingsFile, "google", cfg.GoogleMode,
 			"directory", cfg.DirectoryMode, "auth", cfg.AuthMode, "version", version)
+		errCh <- httpServer.ListenAndServe()
+	}()
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+	case <-ctx.Done():
+		slog.Info("shutting down")
+		sctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		return httpServer.Shutdown(sctx)
+	}
+	return nil
+}
+
+// runMaintenance serves the maintenance pages until the process is stopped.
+func runMaintenance() error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	opts := maintenance.FromEnv()
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	httpServer := &http.Server{
+		Addr:              ":" + port,
+		Handler:           maintenance.Handler(opts),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("listening", "port", port, "mode", maintenance.Mode, "retry_after", opts.RetryAfter.String(),
+			"portal_hosts", opts.PortalHosts, "umbrella_hosts", opts.UmbrellaHosts, "version", version)
 		errCh <- httpServer.ListenAndServe()
 	}()
 	select {

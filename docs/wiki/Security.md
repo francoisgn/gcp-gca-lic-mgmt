@@ -3,6 +3,7 @@
 | Topic | Measure |
 |---|---|
 | Authentication | Identity-Aware Proxy (Google SSO). The app validates the signed `X-Goog-IAP-JWT-Assertion` (ES256, audience = the Cloud Run service) and never trusts plain identity headers. `AUTH_MODE=dev` is refused when `APP_ENV=prod`. |
+| Exposure | Default: Cloud Run URL with built-in IAP. Optional external HTTPS load balancer (`enable_load_balancer`): **one** IAP, on the backend services; IAP is disabled on the Cloud Run service and its ingress restricted to *internal and load balancer* in the same update, so the `run.app` URL is never reachable without IAP. The app then expects the backend service audience (`IAP_AUDIENCE` accepts a list). Every request is logged by the load balancer. Maintenance pages run with a service account that has no role, no database access and no secret. |
 | Authorization | Roles from `config/roles.yaml` (git, PR-reviewed). Checked server-side on every page and API call. Users can only act on their own requests. |
 | Jobs endpoint | Separate Cloud Run service, IAM-protected (`run.invoker` only for the scheduler SA) + OIDC audience / e-mail re-verified in the app. |
 | CSRF | Go `http.CrossOriginProtection` (Sec-Fetch-Site / Origin) on every state-changing request; JSON bodies only. |

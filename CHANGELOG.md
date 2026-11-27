@@ -21,6 +21,8 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 - Inventory by pages of 200 rows (every license reachable at 5,000+ seats) and GPS code filter.
 - **Back-port with directory check** (parallel run with the previous tool): Google-only licenses adopted per line or with *Back-port all* (200 per click); directory unavailable = not back-ported; non-eligible / unknown users back-ported and flagged; `backported_at` recorded (inventory *Source → back-ported*), IAM bundle group joined, no e-mail; the user's progress panel shows the form steps as not done and the administrator validation.
 - *Open deviations per day* split Google only / portal only, with back-ported licenses per day.
+- **Maintenance pages**: `APP_MODE=maintenance` serves HTTP 503 + `Retry-After` and a self-contained page per host (portal, umbrella portal, generic) with `/healthz`, without database, secret or settings file.
+- **Optional HTTPS load balancer** (Terraform `enable_load_balancer`, off by default): custom domain with managed certificate, Identity-Aware Proxy on the backend services only (IAP disabled on the Cloud Run service and ingress restricted to the load balancer in the same update), request logs on the backend services, `gcalm-maintenance` service with `maintenance_portal` / `maintenance_umbrella` switches. `IAP_AUDIENCE` accepts a comma-separated list; `scripts/rollout.sh` also updates the maintenance service when it exists.
 
 ### Fixed
 - Flaky tests under the race detector on busy CI runners: realistic time budgets in the test environment (the timeout tests use hanging calls, not short budgets).

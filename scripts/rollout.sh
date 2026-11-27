@@ -1,6 +1,7 @@
 #!/bin/sh
-# Rolls an image out to the portal: the Cloud Run service gcalm-web and every
-# Cloud Run job gcalm-* (the scheduled jobs).
+# Rolls an image out to the portal: the Cloud Run service gcalm-web, every
+# Cloud Run job gcalm-* (the scheduled jobs) and, when it exists (load
+# balancer exposure), the maintenance pages service gcalm-maintenance.
 #
 #   scripts/rollout.sh IMAGE REGION [PROJECT]
 #
@@ -19,4 +20,12 @@ jobs=$(gcloud run jobs list --region="$region" --project="$project" \
 for job in $jobs; do
   gcloud run jobs update "$job" --image="$image" --region="$region" --project="$project" --quiet
 done
-echo "Done: gcalm-web and $(echo "$jobs" | wc -w | tr -d ' ') job(s)."
+# Maintenance pages: same image (APP_MODE=maintenance), kept current so the
+# service is ready whenever a domain is switched to it.
+maintenance=""
+if gcloud run services describe gcalm-maintenance --region="$region" --project="$project" \
+  --format='value(metadata.name)' >/dev/null 2>&1; then
+  gcloud run services update gcalm-maintenance --image="$image" --region="$region" --project="$project" --quiet
+  maintenance=", gcalm-maintenance"
+fi
+echo "Done: gcalm-web$maintenance and $(echo "$jobs" | wc -w | tr -d ' ') job(s)."

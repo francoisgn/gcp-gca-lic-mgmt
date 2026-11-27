@@ -70,19 +70,50 @@ type Authenticator interface {
 
 // IAP validates the IAP signed header.
 type IAP struct {
-	audience  string
+	audiences []string
 	validator *idtoken.Validator
 }
 
 // NewIAP builds an IAP authenticator. audience is the value expected in the
 // "aud" claim (for Cloud Run with IAP: /projects/NUMBER/locations/REGION/services/NAME,
 // for a load balancer backend: /projects/NUMBER/global/backendServices/ID).
+// Several comma-separated audiences may be given: a token is accepted when
+// its audience is one of them (moving IAP from Cloud Run to a load balancer
+// without rejecting the requests in flight).
 func NewIAP(ctx context.Context, audience string) (*IAP, error) {
+	audiences := splitAudiences(audience)
+	if len(audiences) == 0 {
+		return nil, errors.New("auth: no IAP audience")
+	}
 	v, err := idtoken.NewValidator(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &IAP{audience: audience, validator: v}, nil
+	return &IAP{audiences: audiences, validator: v}, nil
+}
+
+// splitAudiences parses a comma-separated list of audiences.
+func splitAudiences(s string) []string {
+	var out []string
+	for _, a := range strings.Split(s, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// audienceAllowed reports whether aud is one of the expected audiences.
+func audienceAllowed(aud string, expected []string) bool {
+	if aud == "" {
+		return false
+	}
+	for _, e := range expected {
+		if aud == e {
+			return true
+		}
+	}
+	return false
 }
 
 // Authenticate implements Authenticator.
@@ -91,9 +122,18 @@ func (a *IAP) Authenticate(r *http.Request) (string, error) {
 	if token == "" {
 		return "", ErrUnauthenticated
 	}
-	payload, err := a.validator.Validate(r.Context(), token, a.audience)
+	// One expected audience: checked by the validator. Several: the
+	// signature and expiry are verified first, then the audience here.
+	expected := ""
+	if len(a.audiences) == 1 {
+		expected = a.audiences[0]
+	}
+	payload, err := a.validator.Validate(r.Context(), token, expected)
 	if err != nil {
 		return "", errors.Join(ErrUnauthenticated, err)
+	}
+	if !audienceAllowed(payload.Audience, a.audiences) {
+		return "", errors.Join(ErrUnauthenticated, errors.New("auth: unexpected IAP audience"))
 	}
 	email, _ := payload.Claims["email"].(string)
 	if email == "" {
