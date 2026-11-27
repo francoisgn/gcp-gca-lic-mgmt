@@ -35,10 +35,32 @@ func (q Q) AssignmentHistory(ctx context.Context, email string, limit int) ([]As
 func (q Q) InsertAssignment(ctx context.Context, a *Assignment) error {
 	return q.db.QueryRow(ctx, `INSERT INTO license_assignments
 		(user_email, subscription_id, request_id, source, assigned_by, duration, assigned_at, expires_at,
-		 last_usage_at, site, business_unit, gps_code, backported_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+		 last_usage_at, site, business_unit, gps_code, backported_at, admin_reserved, admin_reserved_by, admin_reserved_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
 		a.UserEmail, a.SubscriptionID, a.RequestID, a.Source, a.AssignedBy, a.Duration, a.AssignedAt, a.ExpiresAt,
-		a.LastUsageAt, a.Site, a.BusinessUnit, a.GPSCode, a.BackportedAt).Scan(&a.ID)
+		a.LastUsageAt, a.Site, a.BusinessUnit, a.GPSCode, a.BackportedAt,
+		a.AdminReserved, a.AdminReservedBy, a.AdminReservedAt).Scan(&a.ID)
+}
+
+// AdminReserve flags the active license of a user as reserved by an
+// administrator and extends its expiry to `until` when that is later (an
+// expiry is never shortened); `duration` then becomes the duration of the
+// license, the one its new expiry comes from. The flags of the directory
+// re-check are cleared: a reservation is not flagged. Returns the license
+// before and after, or ErrNotFound when the user has no active license.
+func (q Q) AdminReserve(ctx context.Context, email, admin string, duration domain.Duration, until, at time.Time) (before, after *Assignment, err error) {
+	if before, err = one[Assignment](ctx, q.db, `SELECT * FROM license_assignments
+		WHERE user_email=$1 AND ended_at IS NULL FOR UPDATE`, email); err != nil {
+		return nil, nil, err
+	}
+	after, err = one[Assignment](ctx, q.db, `UPDATE license_assignments SET
+		admin_reserved = true, admin_reserved_by = $2, admin_reserved_at = $3,
+		expires_at = GREATEST(expires_at, $4),
+		duration = CASE WHEN $4 > expires_at THEN $5 ELSE duration END,
+		drift_fields = '{}', drift_detected_at = NULL, ineligible_reason = NULL,
+		dir_check_result = CASE WHEN dir_check_result IN ('CHANGED','INELIGIBLE') THEN 'OK' ELSE dir_check_result END
+		WHERE id = $1 RETURNING *`, before.ID, admin, at, until, duration)
+	return before, after, err
 }
 
 // EndAssignment closes an assignment with a reason.
@@ -87,13 +109,14 @@ type InventoryFilter struct {
 	BusinessUnits  []string `json:"businessUnits"`
 	GPSCodes       []string `json:"gpsCodes"`
 	Sources        []string `json:"sources"`
-	UnusedDaysMin  int      `json:"unusedDaysMin"`  // no activity for at least N days (see lastActivitySQL)
+	UnusedDaysMin  int      `json:"unusedDaysMin"`  // no activity for at least N days (see unusedSQL); never a reservation
 	ExpiresInDays  int      `json:"expiresInDays"`  // expires within N days (>0)
 	AssignedBefore string   `json:"assignedBefore"` // YYYY-MM-DD
 	AccountType    string   `json:"accountType"`    // "" | internal | external
 	// DirectoryCheck: CHANGED (directory data changed), INELIGIBLE (no longer
 	// eligible), ERROR (last check failed), UNCHECKED (never checked).
 	DirectoryCheck []string `json:"directoryCheck"`
+	AdminReserved  bool     `json:"adminReserved"` // only the licenses reserved by an administrator
 }
 
 // lastActivitySQL is the start of the "unused" counter of a license, as far
@@ -105,6 +128,12 @@ type InventoryFilter struct {
 // stored usage follows Google's with the delay of the subscription refresh.
 // The verb is the column prefix ("" or "a.").
 const lastActivitySQL = `GREATEST(%[1]sassigned_at, %[1]smigrated_at, %[1]slast_usage_at)`
+
+// unusedSQL selects the licenses unused since the instant that follows it
+// (see UnusedSince). Licenses reserved by an administrator are never unused:
+// the purge does not remove them for lack of usage (service.purgeReason), so
+// the filter, the counters and the mass removal by criteria leave them out.
+const unusedSQL = `NOT %[1]sadmin_reserved AND ` + lastActivitySQL + ` <= `
 
 // UnusedSince returns the instant at or before which the last activity of a
 // license makes it unused for `days` days at `now` — the comparison of the
@@ -142,7 +171,10 @@ func (f InventoryFilter) where(now time.Time, externalSuffix string) (string, []
 		add("source = ANY(?)", f.Sources)
 	}
 	if f.UnusedDaysMin > 0 {
-		add(fmt.Sprintf(lastActivitySQL, "")+" <= ?", UnusedSince(now, f.UnusedDaysMin))
+		add(fmt.Sprintf(unusedSQL, "")+"?", UnusedSince(now, f.UnusedDaysMin))
+	}
+	if f.AdminReserved {
+		conds = append(conds, "admin_reserved")
 	}
 	if f.ExpiresInDays > 0 {
 		add("expires_at <= ?", now.AddDate(0, 0, f.ExpiresInDays))
@@ -209,7 +241,7 @@ func (q Q) Consumption(ctx context.Context, by, externalSuffix string, unusedSin
 		allowlisted = "bool_or(g.code IS NOT NULL)"
 	}
 	return many[ConsumptionRow](ctx, q.db, `SELECT `+key+` AS key, count(*)::int AS licenses,
-		(count(*) FILTER (WHERE `+fmt.Sprintf(lastActivitySQL, "a.")+` <= $1))::int AS unused,
+		(count(*) FILTER (WHERE `+fmt.Sprintf(unusedSQL, "a.")+`$1))::int AS unused,
 		(count(*) FILTER (WHERE $2 <> '' AND right(split_part(a.user_email, '@', 1), length($2::text)) = $2))::int AS external,
 		`+allowlisted+` AS allowlisted
 		FROM license_assignments a `+join+`

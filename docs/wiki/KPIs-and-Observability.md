@@ -19,8 +19,9 @@ Page *Observability* (admins). Data from `/api/obs/*`, charts with Chart.js. Eve
 | Directory data changed | active licenses whose site / BU / GPS code changed since assignment (monthly re-check) |
 | No longer eligible | active licenses that would not be auto-approved today |
 | Re-check failed | last re-check in error (+ number never checked yet) |
-| **Consumption** | active licenses per **business unit** or per **GPS code**: count, share of active licenses, unused for ≥ `unused_days` (same rule as the purge and the inventory filter, on the database dates), external accounts; GPS codes outside the allowlist are flagged (admin-approved licenses). Display only, no quota. A line opens the inventory filtered on it (same counts). |
-| Inventory | active licenses by pages of 200 (most recent first, *Previous / Next*), source with **by <admin>** for the licenses provided by an administrator, e-mail search, filter chips (incl. account type and directory check), GPS code filter (from *Consumption*), selection and removal (see [[Functional Specification]]) |
+| **Reserved by admin** | active licenses reserved by an administrator (*Assign / reserve*, transfer target): count and share of active licenses. They are kept when unused and not flagged by the re-check |
+| **Consumption** | active licenses per **business unit** or per **GPS code**: count, share of active licenses, unused for ≥ `unused_days` (same rule as the purge and the inventory filter, on the database dates; licenses reserved by admin are never unused), external accounts; GPS codes outside the allowlist are flagged (admin-approved licenses). Display only, no quota. A line opens the inventory filtered on it (same counts). |
+| Inventory | active licenses by pages of 200 (most recent first, *Previous / Next*), source with **by <admin>** for the licenses provided by an administrator and the badge **Reserved by admin**, e-mail search, filter chips (incl. account type, directory check and *Reserved by admin*), GPS code filter (from *Consumption*), selection and removal (see [[Functional Specification]]) |
 
 Period selector: 14 / 30 / 90 days.
 

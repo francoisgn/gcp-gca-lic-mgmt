@@ -336,7 +336,7 @@
   // ---------------------------------------------------------------------------
   // Inventory: filter chips, selection, removal
   // ---------------------------------------------------------------------------
-  const emptyFilter = () => ({ search: '', sites: [], businessUnits: [], gpsCodes: [], sources: [], unusedDaysMin: 0, expiresInDays: 0, accountType: '', directoryCheck: [] });
+  const emptyFilter = () => ({ search: '', sites: [], businessUnits: [], gpsCodes: [], sources: [], unusedDaysMin: 0, expiresInDays: 0, accountType: '', directoryCheck: [], adminReserved: false });
   // offset: first row of the current page (pages of `limit` rows, served by the API).
   const inv = { filter: emptyFilter(), offset: 0, limit: 200, rows: [], total: 0, selected: new Set(), facetsBuilt: false };
 
@@ -366,7 +366,7 @@
         const on = chip.getAttribute('aria-pressed') !== 'true';
         if (single) {
           group.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
-          inv.filter[key] = on ? v : (typeof v === 'string' ? '' : 0);
+          inv.filter[key] = on ? v : (typeof v === 'string' ? '' : typeof v === 'boolean' ? false : 0);
         } else {
           const set = new Set(inv.filter[key]);
           on ? set.add(v) : set.delete(v);
@@ -388,6 +388,7 @@
       chipGroup('Account', ['internal', 'external'], 'accountType', { single: true, render: (v) => (v === 'external' ? `External (*${page.externalSuffix}@)` : 'Internal') }),
       chipGroup('Source', f.sources || [], 'sources', { render: sourceLabel }),
       chipGroup('Directory check', ['CHANGED', 'INELIGIBLE', 'ERROR', 'UNCHECKED'], 'directoryCheck', { render: (v) => DIR_LABEL[v] }),
+      chipGroup('Reservation', [true], 'adminReserved', { single: true, render: () => 'Reserved by admin' }),
       chipGroup('Unused for', [page.unusedDays || 7, 14, 30], 'unusedDaysMin', { single: true, render: (v) => `≥ ${v} days` }),
       chipGroup('Expires within', [7, 30], 'expiresInDays', { single: true, render: (v) => `${v} days` }),
       el('div', { class: 'filter-group', role: 'group', 'aria-label': 'GPS code', id: 'inv-gps', hidden: true }),
@@ -454,10 +455,11 @@
           el('td', {}, r.businessUnit || '—', r.gpsCode ? el('span', { class: 'sub mono' }, r.gpsCode) : null),
           el('td', {}, el('span', { class: `badge ${r.source === 'AUTO' ? 'badge--ok' : r.source === 'ADMIN' ? 'badge--info' : 'badge--accent'}` }, sourceLabel(r.source)),
             r.assignedBy ? el('span', { class: 'sub', title: r.assignedBy, 'data-assigned-by': r.assignedBy }, `by ${displayName(r.assignedBy)}`) : null,
-            r.backportedAt ? el('span', { class: 'sub' }, `on ${date(r.backportedAt)}`) : null),
+            r.backportedAt ? el('span', { class: 'sub' }, `on ${date(r.backportedAt)}`) : null,
+            r.adminReserved ? el('span', { class: 'sub' }, el('span', { class: 'badge badge--accent', 'data-admin-reserved': r.adminReservedBy || '', title: `Reserved by ${r.adminReservedBy || 'an administrator'}${r.adminReservedAt ? ` on ${date(r.adminReservedAt)}` : ''}: ends only at its expiry or by an administrator removal` }, 'Reserved by admin')) : null),
           el('td', {}, date(r.assignedAt)),
           el('td', {}, date(r.expiresAt), el('span', { class: 'sub' }, relative(r.expiresAt))),
-          el('td', {}, usage ? date(usage) : 'Never', el('span', { class: `sub ${r.unusedDays >= (page.unusedDays || 7) - 2 ? 'text-warn' : ''}` }, `${r.unusedDays} day(s) without usage`)),
+          el('td', {}, usage ? date(usage) : 'Never', el('span', { class: `sub ${!r.adminReserved && r.unusedDays >= (page.unusedDays || 7) - 2 ? 'text-warn' : ''}` }, `${r.unusedDays} day(s) without usage${r.adminReserved ? ' · kept (reserved)' : ''}`)),
           el('td', {}, dirBadge(r), r.dirCheckedAt ? el('span', { class: 'sub' }, date(r.dirCheckedAt)) : null),
           el('td', {}, r.inGoogle ? el('span', { class: 'badge badge--ok' }, 'yes') : el('span', { class: 'badge badge--ko' }, 'missing')));
       }));
@@ -512,7 +514,8 @@
 
   document.getElementById('inv-remove-selected').addEventListener('click', async (e) => {
     const emails = [...inv.selected];
-    const { ok } = await confirm({ title: `Remove ${emails.length} license(s)?`, text: 'End reason: admin removal. Users are notified by e-mail.', confirmLabel: 'Remove', danger: true });
+    const reserved = inv.rows.filter((r) => r.adminReserved && inv.selected.has(r.userEmail)).length;
+    const { ok } = await confirm({ title: `Remove ${emails.length} license(s)?`, text: `End reason: admin removal. Users are notified by e-mail.${reserved ? ` ${reserved} of them ${reserved > 1 ? 'are' : 'is'} reserved by admin: the reservation ends too.` : ''}`, confirmLabel: 'Remove', danger: true });
     if (!ok) return;
     await busy(e.currentTarget, async () => {
       try { removalResult(await api('POST', '/api/admin/unassign', { emails }, { timeoutMs: 120000 })); } catch (err) { toast(err.message, 'ko'); }
@@ -541,7 +544,7 @@
   });
 
   document.getElementById('inv-remove-matching').addEventListener('click', async (e) => {
-    const { ok } = await confirm({ title: `Mass removal: ${inv.total} license(s)`, text: 'Every license matching the current filters is removed (end reason: admin removal). If the selection changes before confirmation, the operation is refused.', confirmLabel: `Remove ${inv.total}`, danger: true });
+    const { ok } = await confirm({ title: `Mass removal: ${inv.total} license(s)`, text: `Every license matching the current filters is removed (end reason: admin removal). If the selection changes before confirmation, the operation is refused. ${inv.filter.unusedDaysMin ? 'Licenses reserved by admin are never unused: they are not in this selection.' : 'Matching licenses reserved by admin are removed too.'}`, confirmLabel: `Remove ${inv.total}`, danger: true });
     if (!ok) return;
     await busy(e.currentTarget, async () => {
       try { removalResult(await api('POST', '/api/admin/unassign-by-filter', { filter: inv.filter, expected: inv.total }, { timeoutMs: 180000 })); } catch (err) { toast(err.message, 'ko'); }

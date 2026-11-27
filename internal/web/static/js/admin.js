@@ -1,10 +1,10 @@
 /* =============================================================================
-   Administration page: tabs, approvals, waiting list, buffer, assign/transfer.
+   Administration page: tabs, approvals, waiting list, buffer, assign / reserve, transfer.
    ============================================================================= */
 'use strict';
 
 (() => {
-  const { api, toast, confirm, busy } = GCA;
+  const { api, toast, confirm, busy, date } = GCA;
 
   // Tabs (remembered in the URL hash so a reload keeps the tab).
   const tabs = [...document.querySelectorAll('.tab')];
@@ -20,7 +20,8 @@
   /** Human message for a fulfilment result. */
   function outcomeMessage(res, who) {
     switch (res.outcome) {
-      case 'ASSIGNED': return [`License assigned to ${who}.`, 'ok'];
+      case 'ASSIGNED': return [res.assignment && res.assignment.adminReserved ? `License assigned to ${who} and reserved by admin.` : `License assigned to ${who}.`, 'ok'];
+      case 'ADMIN_RESERVED': return [`${who} already holds a license: it is now reserved by admin, until ${date(res.assignment.expiresAt)}.`, 'ok'];
       case 'QUEUED': return [`Pool exhausted: ${who} is #${res.queuePosition} in the waiting list.`, 'warn'];
       case 'BUFFERED': return [`Google timed out: ${who} is in the buffer, retried automatically.`, 'warn'];
       default: return [res.message || 'Assignment failed.', 'ko'];
@@ -95,7 +96,7 @@
     confirm({ title: btn.dataset.subject, text: btn.dataset.body, confirmLabel: 'Close', pre: true });
   }));
 
-  // Assign.
+  // Assign / reserve.
   const assign = document.getElementById('assign-form');
   assign.addEventListener('submit', (e) => {
     e.preventDefault();

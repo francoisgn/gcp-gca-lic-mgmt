@@ -1,0 +1,14 @@
+Hello {{.Name}},
+
+{{.ReservedBy}} reserved your Gemini Code Assist license for you. Nothing changes in your IDE: you keep the license you already have.
+
+  Assignment date  : {{date .AssignDate}}
+  Planned end      : {{date .EndDate}}{{if .Extended}} (extended){{end}}
+
+WHAT CHANGES
+  - The license is no longer removed after {{.UnusedDays}} days without usage.
+  - It ends on the planned end date, or earlier if an administrator removes it.
+  - The usage rules are unchanged: IDE usage only, command-line usage is forbidden.
+
+Portal: {{.PortalURL}}
+{{- template "user_guide" .}}

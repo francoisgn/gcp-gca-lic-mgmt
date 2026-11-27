@@ -28,6 +28,7 @@ const (
 	EvRequestApproved     = "request_approved"     // user: approved, license not active yet
 	EvRequestRejected     = "request_rejected"     // user: rejected
 	EvLicenseAssigned     = "license_assigned"     // user: license active (end of the process)
+	EvLicenseReserved     = "license_reserved"     // user: license already held, now reserved by an administrator
 	EvQueued              = "queued"               // user: pool exhausted, waiting list position
 	EvBuffered            = "buffered"             // user: timeout, automatic retry
 	EvRemovedUnused       = "removed_unused"       // user: 7 days without usage
@@ -53,6 +54,17 @@ type assignedMail struct {
 	ProjectID     string
 	UnusedDays    int
 	ApprovedBy    string // set when an administrator approved the request
+	ReservedBy    string // set when the license is reserved by an administrator (no unused rule)
+}
+
+// reservedMail: "Assign / reserve" on a user who already holds a license.
+type reservedMail struct {
+	mailBase
+	ReservedBy string
+	AssignDate time.Time
+	EndDate    time.Time
+	Extended   bool // the expiry was moved to a later date
+	UnusedDays int
 }
 
 type approvedMail struct {
@@ -212,7 +224,7 @@ func (s *Service) sendAssigned(ctx context.Context, req *store.Request, a *store
 	ok := s.notify(ctx, EvLicenseAssigned, "assigned", req.UserEmail, "Your Gemini Code Assist license is active", assignedMail{
 		mailBase: s.base(req.UserEmail), RequestDate: req.CreatedAt, AssignDate: a.AssignedAt, EndDate: a.ExpiresAt,
 		DurationLabel: a.Duration.Label(), ProjectID: s.Cfg.GCAProjectID, UnusedDays: s.Policy.UnusedDays,
-		ApprovedBy: approverName(req),
+		ApprovedBy: approverName(req), ReservedBy: adminReserverName(a),
 	}, &req.ID)
 	if !ok {
 		return false // retried by the buffer job (AssignedWithoutEmail) unless disabled
@@ -235,6 +247,18 @@ func approverName(req *store.Request) string {
 	return auth.Identity{Email: *req.DecidedBy}.DisplayName()
 }
 
+// adminReserverName returns the display name of the administrator who
+// reserved a license, "" when the license is not an admin reservation.
+func adminReserverName(a *store.Assignment) string {
+	if a == nil || !a.AdminReserved {
+		return ""
+	}
+	if a.AdminReservedBy == nil || *a.AdminReservedBy == "" {
+		return "an administrator"
+	}
+	return auth.Identity{Email: *a.AdminReservedBy}.DisplayName()
+}
+
 // notifyRemoved informs users that their license was removed.
 func (s *Service) notifyRemoved(ctx context.Context, removed []store.Assignment, reason domain.EndReason) {
 	event, hint := "", ""
@@ -246,7 +270,7 @@ func (s *Service) notifyRemoved(ctx context.Context, removed []store.Assignment,
 	case domain.EndAdminRemoval:
 		event, hint = EvRemovedAdmin, "an administrator removed it"
 	case domain.EndSubscriptionEnded:
-		event, hint = EvRemovedSubscription, "the new subscription has fewer seats than the previous one; the seats went to the most recent users"
+		event, hint = EvRemovedSubscription, "the new subscription has fewer seats than the previous one; the seats went to the licenses reserved by an administrator first, then to the most recent users"
 	default:
 		return // removed outside the portal: no e-mail
 	}

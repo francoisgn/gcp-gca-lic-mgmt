@@ -146,7 +146,11 @@
     <li><strong class="text-ko">Command-line usage is forbidden</strong>: do not use this license with Gemini CLI or any terminal / agent tool. IDE usage only.</li>
     <li>Follow the {{if .Links.UsagePolicy}}<a href="{{.Links.UsagePolicy}}" target="_blank" rel="noopener">generative-AI usage policy</a>{{else}}generative-AI usage policy{{end}}.</li>
     <li>Complete the {{if .Links.AIUsageTraining}}<a href="{{.Links.AIUsageTraining}}" target="_blank" rel="noopener">company AI usage training</a>{{else}}company AI usage training{{end}} if not done yet.</li>
+    {{- if .AdminReserved}}
+    <li>Your license is reserved by an administrator: it is not removed when unused, it ends at its expiry date or when an administrator removes it.</li>
+    {{- else}}
     <li>A license not used for {{.UnusedDays}} days is removed automatically and given to the waiting list.</li>
+    {{- end}}
   </ul>
 </details>
 {{end}}

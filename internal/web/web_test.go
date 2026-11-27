@@ -354,3 +354,55 @@ func TestApprovalCards(t *testing.T) {
 		t.Error("empty form answer displayed as a blank")
 	}
 }
+
+// "Assign / reserve" through the API and the pages: a current holder is
+// reserved (no error), the user page shows "Reserved by <admin>" instead of
+// the removal date, the inventory has the filter and the badge data, the
+// observability page the tile, and a transfer to a holder is refused.
+func TestAdminReservationPages(t *testing.T) {
+	ts, _ := newServer(t)
+	const admin, holder = "alex.martin@example.com", "olivia.brown@example.com"
+	post := func(path, body string) (int, map[string]any) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: auth.DevCookie, Value: admin})
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var v map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&v)
+		return resp.StatusCode, v
+	}
+	if _, body := get(t, ts, holder, "/"); !strings.Contains(body, "Removal if unused") || strings.Contains(body, "Reserved by") {
+		t.Fatal("standard license: the removal date must be shown")
+	}
+	if _, body := get(t, ts, admin, "/admin"); !strings.Contains(body, "Assign / reserve a license") ||
+		!strings.Contains(body, "already holds a license") || strings.Contains(body, "Assign a license") {
+		t.Error("admin page: action not renamed or help text missing")
+	}
+
+	code, v := post("/api/admin/assign", `{"email": "`+holder+`", "duration": "3M"}`)
+	if a, _ := v["assignment"].(map[string]any); code != 200 || v["outcome"] != "ADMIN_RESERVED" || a["adminReserved"] != true || a["adminReservedBy"] != admin {
+		t.Fatalf("assign / reserve on a holder: HTTP %d %v", code, v)
+	}
+	_, body := get(t, ts, holder, "/")
+	if !strings.Contains(body, "Reserved by Alex Martin") || strings.Contains(body, "Removal if unused") || strings.Contains(body, "Use it or lose it") {
+		t.Error("user page of a reserved license: want \"Reserved by Alex Martin\" instead of the purge date")
+	}
+	if code, v = post("/api/admin/inventory", `{"adminReserved": true}`); code != 200 || v["total"] != 1.0 {
+		t.Fatalf("reserved-by-admin filter: HTTP %d %v", code, v)
+	}
+	if row := v["rows"].([]any)[0].(map[string]any); row["userEmail"] != holder || row["adminReserved"] != true {
+		t.Fatalf("inventory row = %v", row)
+	}
+	if _, body = get(t, ts, admin, "/observability"); !strings.Contains(body, `id="kpi-admin-reserved"><div class="kpi__label">Reserved by admin</div><div class="kpi__value">1</div>`) {
+		t.Error("observability: tile \"Reserved by admin\" missing or wrong")
+	}
+	code, v = post("/api/admin/transfer", `{"from": "ethan.clark@example.com", "to": "`+holder+`", "duration": "1M"}`)
+	if msg, _ := v["error"].(string); code != http.StatusConflict || !strings.Contains(msg, "Assign / reserve") {
+		t.Fatalf("transfer to a holder: HTTP %d %v", code, v)
+	}
+}

@@ -47,6 +47,7 @@ notifications:
   request_approved: true         # user: approved, license not active yet (queued / in progress)
   request_rejected: true         # user: rejected by an administrator
   license_assigned: true         # user: license active (end of the process; mentions the approval if any)
+  license_reserved: true         # user: license already held, now reserved by an administrator ("Assign / reserve")
   queued: true                   # user: pool exhausted, position in the waiting list
   buffered: true                 # user: a service timed out, automatic retry
   removed_unused: true           # user: removed after 7 days without usage

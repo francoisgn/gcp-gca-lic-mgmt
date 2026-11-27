@@ -60,7 +60,7 @@ func (q Q) UpdateRequest(ctx context.Context, r *Request) error {
 		esc_comment=@esc_comment, esc_reason=@esc_reason, decision=@decision, decided_at=@decided_at, decided_by=@decided_by,
 		decision_reason=@decision_reason, reserved_at=@reserved_at, credentials_at=@credentials_at, license_at=@license_at, email_at=@email_at,
 		queued_at=@queued_at, buffered_at=@buffered_at, completed_at=@completed_at, failure_reason=@failure_reason,
-		assignment_id=@assignment_id
+		assignment_id=@assignment_id, admin_reservation=@admin_reservation
 		WHERE id=@id`, pgx.NamedArgs{
 		"id": r.ID, "status": r.Status, "updated_at": r.UpdatedAt, "training_ack": r.TrainingAck,
 		"duration": r.Duration, "answers": r.Answers,
@@ -70,7 +70,7 @@ func (q Q) UpdateRequest(ctx context.Context, r *Request) error {
 		"esc_comment": r.EscComment, "esc_reason": r.EscReason, "decision": r.Decision, "decided_at": r.DecidedAt, "decided_by": r.DecidedBy,
 		"decision_reason": r.DecisionReason, "reserved_at": r.ReservedAt, "credentials_at": r.CredentialsAt, "license_at": r.LicenseAt, "email_at": r.EmailAt,
 		"queued_at": r.QueuedAt, "buffered_at": r.BufferedAt, "completed_at": r.CompletedAt, "failure_reason": r.FailureReason,
-		"assignment_id": r.AssignmentID,
+		"assignment_id": r.AssignmentID, "admin_reservation": r.AdminReservation,
 	})
 	return err
 }

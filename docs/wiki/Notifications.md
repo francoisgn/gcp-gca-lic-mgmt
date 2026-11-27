@@ -10,13 +10,14 @@ One e-mail per change of step, to the user concerned (and to the administrators 
 | `admin_new_escalation` | every **admin** (super admins excluded) | same moment — requester, why the approval was not automatic, division / entity / project, the **reason given by the requester** (*Not provided* when there is none), comment, *external* tag. The reason is free text typed by a user: escaped in the HTML variant, indented under its first line in the text variant, never used in a header | `admin_escalation` |
 | `request_rejected` | user | an admin rejects — reason, link to submit a new request | `rejected` |
 | `request_approved` | user | an admin approves **but the license is not active yet** (pool exhausted → queue position, or Google timeout → buffer) | `approved` |
-| `license_assigned` | user | license active = **end of the process** (step 9): dates, VS Code set-up, CLI forbidden, AI training; mentions the approving admin when there was one | `assigned` |
+| `license_assigned` | user | license active = **end of the process** (step 9): dates, VS Code set-up, CLI forbidden, AI training; mentions the approving admin when there was one. For a license **reserved by admin** (*Assign / reserve*, transfer target) the 7-day rule is replaced by *reserved for you by <admin>* | `assigned` |
+| `license_reserved` | user | an admin uses *Assign / reserve* on a user who **already holds a license**: who reserved it, the planned end (*extended* when it moved), what changes (no removal when unused). Set it to `false` to reserve silently | `reserved` |
 | `queued` | user | pool exhausted on a normal request — position in the waiting list | `queued` |
 | `buffered` | user | a Google service timed out (credentials or license) — pending step, automatic retry every 7 min | `buffered` |
 | `removed_unused` | user | removed after 7 days without usage | `removed` |
 | `removed_expired` | user | requested duration elapsed | `removed` |
-| `removed_admin` | user | removed by an admin (single, mass removal, or source of a transfer) | `removed` |
-| `removed_subscription` | user | not kept in the new, smaller subscription (seats go to the most recent users) — back in the waiting list with priority, **with their position #x** | `removed` (*requeued* variant) |
+| `removed_admin` | user | removed by an admin (single, mass removal, or source of a transfer) — also ends a license reserved by admin | `removed` |
+| `removed_subscription` | user | not kept in the new, smaller subscription (seats go to the licenses reserved by admin, then to the most recent users) — back in the waiting list with priority, **with their position #x** | `removed` (*requeued* variant) |
 
 In **read-only shadow mode** (`GCP_READ_ONLY_SHADOW=true`) the e-mails that follow a write to Google (license active, removed, requeued after a renewal) are not sent, because the write is skipped and nothing changes; the other events are sent as usual. Set `mail.mode: log` (`MAIL_MODE=log`) to silence every e-mail during a parallel run.
 

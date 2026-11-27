@@ -24,7 +24,9 @@
 | 🟠 Users complain about HTTP 429 | Rate limit per user | Raise `RATE_LIMIT_PER_MIN` / `RATE_LIMIT_BURST` if legitimate. |
 | Need to free seats quickly | — | *Observability → Inventory*: chip *Unused for ≥ 7 days* (or 14 / 30) → *Remove all matching*. Released seats go to the waiting list automatically. |
 | A business unit asks for its consumption | — | *Observability → Consumption* (by business unit or GPS code) → click its line: the inventory shows its licenses, page by page. |
-| Give a license to a specific person when the pool is full | — | *Admin → Assign & transfer → Transfer* from a holder to the person (atomic; the queue cannot take the seat). |
+| Give a license to a specific person when the pool is full | — | *Admin → Assign / reserve & transfer → Transfer* from a holder to the person (atomic; the queue cannot take the seat). The new license is reserved by admin. |
+| Keep a license for someone who will not use it for a while (leave, pilot starting later) | It would be removed after `unused_days` | *Admin → Assign / reserve* with the e-mail and a duration, also when the person already holds a license: the license is then **reserved by admin** — never removed as unused, expiry extended if the duration goes further. It ends at its expiry or when an admin removes it. Review them with the inventory chip *Reserved by admin*. |
+| 🟠 `admin reservations requeued: they exceed the new pool` in the logs of `subscription-refresh` | The new order has fewer seats than there are licenses reserved by admin | The newest reservations are at the head of the waiting list (audit `subscription.migrate`, `requeued_admin_reserved`). Free seats (remove reservations that are no longer needed) or buy seats. |
 | Add / remove an admin | — | Pull request on `config/roles.yaml`, merge, deploy. |
 
 ## Break-glass maintenance (load balancer exposure)

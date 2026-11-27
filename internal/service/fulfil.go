@@ -20,6 +20,9 @@ const (
 	OutcomeQueued   FulfilOutcome = "QUEUED"   // pool exhausted -> waiting list
 	OutcomeBuffered FulfilOutcome = "BUFFERED" // timeout -> buffer, retried every 7 min
 	OutcomeFailed   FulfilOutcome = "FAILED"   // permanent technical error
+	// OutcomeAdminReserved: "Assign / reserve" on a user who already holds a
+	// license — nothing assigned, the license is now reserved by the admin.
+	OutcomeAdminReserved FulfilOutcome = "ADMIN_RESERVED"
 )
 
 // FulfilResult is returned to the UI after steps X) Y) Z).
@@ -128,6 +131,11 @@ func (s *Service) fulfilSteps(ctx context.Context, req *store.Request, src domai
 		Site: req.DirSite, BusinessUnit: req.DirBusinessUnit, GPSCode: req.DirGPSCode,
 	}
 	a.AssignedBy = assignedBy(req, actor)
+	if req.AdminReservation && a.AssignedBy != nil {
+		// Manual assignment or transfer target: reserved by the administrator
+		// who provided it (also when a job finishes the request later).
+		a.AdminReserved, a.AdminReservedBy, a.AdminReservedAt = true, a.AssignedBy, &now
+	}
 	err = s.DB.Tx(wctx, func(q store.Q) error {
 		// A stale active record (deviation) is closed before the new one.
 		if old, err := q.ActiveAssignment(wctx, email); err == nil {

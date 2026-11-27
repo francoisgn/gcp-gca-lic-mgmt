@@ -87,6 +87,7 @@ directory_recheck:
 notifications:                    # false = e-mail not sent (still journaled as DISABLED)
   request_escalated: true
   admin_new_escalation: true
+  license_reserved: true          # "Assign / reserve" on a user who already holds a license
   # … see the Notifications page
 
 links:                            # every link is optional: empty = not rendered

@@ -59,6 +59,8 @@
       {{template "kpibar" dict "Tone" "rose" "Pct" (pct $s.Mix.Ineligible $s.Mix.Active) "Sub" "monthly directory re-check"}}</div>
     <div class="kpi {{if $s.Mix.CheckErrors}}kpi--warn{{end}}"><div class="kpi__label">Re-check failed</div><div class="kpi__value">{{$s.Mix.CheckErrors}}</div>
       {{template "kpibar" dict "Tone" "amber" "Pct" (pct $s.Mix.CheckErrors $s.Mix.Active) "Sub" (printf "%d never checked yet" $s.Mix.NeverChecked)}}</div>
+    <div class="kpi" id="kpi-admin-reserved"><div class="kpi__label">Reserved by admin</div><div class="kpi__value">{{$s.Mix.AdminReserved}}</div>
+      {{template "kpibar" dict "Tone" "violet" "Pct" (pct $s.Mix.AdminReserved $s.Mix.Active) "Sub" "of active licenses · kept when unused"}}</div>
   </div>
 
   {{/* --- Super admin: jobs and simulation --------------------------------- */}}
@@ -151,7 +153,7 @@
 
   {{/* --- Inventory -------------------------------------------------------- */}}
   <section class="section" id="inventory">
-    <div class="section__head"><div><h2>Assigned licenses inventory</h2><p>Search an e-mail or select filter chips to narrow the list, then remove selected users (current page) or every user matching the criteria (all pages).</p></div></div>
+    <div class="section__head"><div><h2>Assigned licenses inventory</h2><p>Search an e-mail or select filter chips to narrow the list, then remove selected users (current page) or every user matching the criteria (all pages). Licenses <em>reserved by admin</em> end only at their expiry or by a removal from here: they never match <em>Unused for</em>.</p></div></div>
     <div class="card">
       <div class="toolbar">
         <input class="grow" type="search" id="inv-search" placeholder="Search an e-mail…" aria-label="Search">

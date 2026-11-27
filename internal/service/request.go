@@ -78,6 +78,9 @@ func (s *Service) CheckDirectory(ctx context.Context, user auth.Identity, in For
 		return nil, conflict("A request is already in progress, please refresh the page.")
 	default:
 		req.Status, req.TrainingAck, req.Duration, req.Answers = domain.ReqDraft, true, dur, answers
+		// The user goes through the form again: a draft left by an interrupted
+		// administrator action (transfer) is no longer an admin reservation.
+		req.AdminReservation = false
 	}
 
 	var (

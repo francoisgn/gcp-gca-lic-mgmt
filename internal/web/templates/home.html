@@ -41,14 +41,23 @@
           <div class="fact"><dt>Since</dt><dd>{{date $a.Since}}<small>{{rel $a.Since}}</small></dd></div>
           <div class="fact"><dt>Until</dt><dd>{{if $a.Until}}{{date $a.Until}}<small>{{rel $a.Until}}{{with $a.DurationLabel}} · {{.}}{{end}}</small>{{else}}—<small>Assigned outside the portal</small>{{end}}</dd></div>
           <div class="fact"><dt>Last usage</dt><dd>{{if $a.LastUsage}}{{date $a.LastUsage}}<small>{{rel $a.LastUsage}}</small>{{else}}Not used yet<small>Usage is reported by Google within 24 h</small>{{end}}</dd></div>
+          {{- if $a.AdminReservedBy}}
+          <div class="fact" id="admin-reserved"><dt>Reservation</dt><dd>Reserved by {{$a.AdminReservedBy}}<small>Not removed if unused</small></dd></div>
+          {{- else}}
           <div class="fact"><dt>Removal if unused</dt><dd>{{date $a.PurgeAt}}<small>{{rel $a.PurgeAt}}</small></dd></div>
+          {{- end}}
         </dl>
         <div class="alert alert--info" style="margin-top: 20px">
           <span class="alert__icon">{{icon "info"}}</span>
+          {{- if $a.AdminReservedBy}}
+          <div><div class="alert__title">Reserved for you</div>
+            <p>{{$a.AdminReservedBy}} reserved this license for you: it is <strong>not removed when unused</strong>. It ends on the date above, or earlier if an administrator removes it.</p></div>
+          {{- else}}
           <div><div class="alert__title">Use it or lose it</div>
             <p>A license without any usage for <strong>{{$v.UnusedDays}} days</strong> is removed automatically and given to the next person in the waiting list. It also ends on the date you requested.</p></div>
+          {{- end}}
         </div>
-        {{template "usage" (dict "Links" $p.Links "UnusedDays" $v.UnusedDays)}}
+        {{template "usage" (dict "Links" $p.Links "UnusedDays" $v.UnusedDays "AdminReserved" $a.AdminReservedBy)}}
       </div>
 
     {{- /* ===================== BUFFER (timeout) ===================== */}}

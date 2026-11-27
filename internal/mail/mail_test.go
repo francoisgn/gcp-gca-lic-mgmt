@@ -11,7 +11,7 @@ type links struct {
 	Training, AIUsageTraining, VSCodeGuide, UsagePolicy, Support, UserGuide, AdminGuide string
 }
 
-var templateNames = []string{"admin_escalation", "approved", "assigned", "buffered", "escalated", "queued", "rejected", "removed"}
+var templateNames = []string{"admin_escalation", "approved", "assigned", "buffered", "escalated", "queued", "rejected", "removed", "reserved"}
 
 func renderAll(t *testing.T, l links) map[string]Message {
 	t.Helper()
@@ -27,7 +27,7 @@ func renderAll(t *testing.T, l links) map[string]Message {
 		"Reason": "reason", "ReasonHint": "", "Requeued": false, "Waiting": 0, "Step": "license assignment",
 		"RetryEvery": "7 minutes", "DecidedAt": &now, "Admins": []string{"admin@portal.test"},
 		"Requester": "john.doe@portal.test", "Division": "D", "Entity": "E", "Project": "P", "Comment": "", "External": false,
-		"EscalationReason": "",
+		"EscalationReason": "", "ReservedBy": "", "Extended": false,
 	}
 	out := map[string]Message{}
 	for _, name := range templateNames {
@@ -120,5 +120,49 @@ func TestEscalationReason(t *testing.T) {
 	}
 	if strings.Contains(m.HTML, "<i>") || !strings.Contains(m.HTML, "first &lt;i&gt;line&lt;/i&gt;") || strings.Contains(m.HTML, `href="https://phishing.test"`) {
 		t.Errorf("HTML variant:\n%s", m.HTML)
+	}
+}
+
+// A license reserved by an administrator: the confirmation e-mail replaces
+// the unused rule by the reservation, and the "reserved" e-mail (license
+// already held) names the administrator and flags an extended end date.
+func TestAdminReservationWording(t *testing.T) {
+	r, err := NewRenderer(time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+	data := map[string]any{
+		"Name": "Jane Doe", "Email": "jane.doe@portal.test", "PortalURL": "https://portal.test", "Links": links{},
+		"RequestDate": now, "AssignDate": now, "EndDate": now, "DurationLabel": "1 month", "ProjectID": "project-id",
+		"UnusedDays": 7, "ApprovedBy": "", "ReservedBy": "", "Extended": false,
+	}
+	const unusedRule, reservation = "is automatically removed", "reserved for you by Alex Martin"
+	m, err := r.Render("assigned", "jane.doe@portal.test", "subject", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.Text, unusedRule) || !strings.Contains(m.HTML, unusedRule) || strings.Contains(m.Text+m.HTML, "reserved") {
+		t.Errorf("standard license:\n%s", m.Text)
+	}
+	data["ReservedBy"] = "Alex Martin"
+	if m, err = r.Render("assigned", "jane.doe@portal.test", "subject", data); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(m.Text+m.HTML, unusedRule) || !strings.Contains(m.Text, reservation) || !strings.Contains(m.HTML, reservation) || strings.Contains(m.Text, "\n\n\n") {
+		t.Errorf("reserved license:\n%s", m.Text)
+	}
+	if m, err = r.Render("reserved", "jane.doe@portal.test", "subject", data); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.Text, "Alex Martin reserved your") || !strings.Contains(m.HTML, "<strong>Alex Martin</strong> reserved your") || strings.Contains(m.Text+m.HTML, "(extended)") {
+		t.Errorf("reserved e-mail:\n%s", m.Text)
+	}
+	data["Extended"] = true
+	if m, err = r.Render("reserved", "jane.doe@portal.test", "subject", data); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.Text, "01 Mar 2026 (extended)") || !strings.Contains(m.HTML, "(extended)") {
+		t.Errorf("extended:\n%s", m.Text)
 	}
 }
