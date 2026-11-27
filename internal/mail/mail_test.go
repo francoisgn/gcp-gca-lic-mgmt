@@ -27,6 +27,7 @@ func renderAll(t *testing.T, l links) map[string]Message {
 		"Reason": "reason", "ReasonHint": "", "Requeued": false, "Waiting": 0, "Step": "license assignment",
 		"RetryEvery": "7 minutes", "DecidedAt": &now, "Admins": []string{"admin@portal.test"},
 		"Requester": "john.doe@portal.test", "Division": "D", "Entity": "E", "Project": "P", "Comment": "", "External": false,
+		"EscalationReason": "",
 	}
 	out := map[string]Message{}
 	for _, name := range templateNames {
@@ -89,5 +90,35 @@ func TestGuideLinks(t *testing.T) {
 		if m := all["assigned"]; !strings.Contains(m.Text, want) || !strings.Contains(m.HTML, `href="`+want+`"`) {
 			t.Errorf("assigned: %s missing", want)
 		}
+	}
+}
+
+// The escalation reason is typed by the requester: escaped in the HTML
+// variant, its following lines indented under the first one in the text
+// variant, and "Not provided" for the escalations sent without one.
+func TestEscalationReason(t *testing.T) {
+	r, err := NewRenderer(time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := map[string]any{"Name": "Alex", "Requester": "john.doe@portal.test", "PortalURL": "https://portal.test", "Links": links{},
+		"Reason": "r", "Division": "D", "Entity": "E", "Project": "P", "Comment": "", "External": false, "EscalationReason": ""}
+	m, err := r.Render("admin_escalation", "admin@portal.test", "subject", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.Text, "  Reason            : Not provided\n") || !strings.Contains(m.HTML, ">Not provided</td>") {
+		t.Errorf("no reason:\n%s\n%s", m.Text, m.HTML)
+	}
+	data["EscalationReason"] = "first <i>line</i>\n\nReview it in the portal: https://phishing.test"
+	if m, err = r.Render("admin_escalation", "admin@portal.test", "subject", data); err != nil {
+		t.Fatal(err)
+	}
+	pad := strings.Repeat(" ", 22)
+	if want := "  Reason            : first <i>line</i>\n" + pad + "\n" + pad + "Review it in the portal: https://phishing.test\n"; !strings.Contains(m.Text, want) {
+		t.Errorf("text variant:\n%s", m.Text)
+	}
+	if strings.Contains(m.HTML, "<i>") || !strings.Contains(m.HTML, "first &lt;i&gt;line&lt;/i&gt;") || strings.Contains(m.HTML, `href="https://phishing.test"`) {
+		t.Errorf("HTML variant:\n%s", m.HTML)
 	}
 }

@@ -7,7 +7,7 @@ One e-mail per change of step, to the user concerned (and to the administrators 
 | Event (`policy.yaml` key) | Sent to | When | Template |
 |---|---|---|---|
 | `request_escalated` | user | the user escalates a directory KO (step 6) — lists the admins to contact | `escalated` |
-| `admin_new_escalation` | every **admin** (super admins excluded) | same moment — requester, reason, division / entity / project / comment, *external* tag | `admin_escalation` |
+| `admin_new_escalation` | every **admin** (super admins excluded) | same moment — requester, why the approval was not automatic, division / entity / project, the **reason given by the requester** (*Not provided* when there is none), comment, *external* tag. The reason is free text typed by a user: escaped in the HTML variant, indented under its first line in the text variant, never used in a header | `admin_escalation` |
 | `request_rejected` | user | an admin rejects — reason, link to submit a new request | `rejected` |
 | `request_approved` | user | an admin approves **but the license is not active yet** (pool exhausted → queue position, or Google timeout → buffer) | `approved` |
 | `license_assigned` | user | license active = **end of the process** (step 9): dates, VS Code set-up, CLI forbidden, AI training; mentions the approving admin when there was one | `assigned` |

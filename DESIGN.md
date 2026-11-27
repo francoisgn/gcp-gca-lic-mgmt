@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Version | **1.3.0** |
+| Version | **1.3.1** |
 | Theme | Dark only (v1) |
 | UI language | English only |
 | Inspirations | Google design language (calm, airy, negative space, accent colours used sparingly) · [Catppuccin](https://catppuccin.com) Mocha palette · minimalist isometric illustration · Gemini gradient for the brand only (Gemini CLI wordmark) · faded teal → green → lime accents · dark analytics dashboards for the observability charts (multi-hue gradients, thin lines, faded areas) · 2026 trends: soft gradients, glassy top bar, pill shapes, generous radii |
@@ -227,6 +227,7 @@ Fixed series (never reassign them):
 
 | Version | Date | Change |
 |---|---|---|
+| 1.3.1 | 2026-11-27 | `.notice` (neutral dashed block for an absence of information, e.g. no directory answer on an approval card) and `.user-text` (free text typed by a user: line breaks kept, long words wrapped). No token change. |
 | 1.3.0 | 2026-10-12 | Observability gets its own **"dashboard gradients"** data-viz palette (violet → pink, indigo → cyan, amber → orange, pink → soft red): thin monotone lines with gradient strokes, areas faded to transparent, rounded gradient bars, round legend dots; gradient ratio bars with percentage on the KPI tiles (`.kpi__bar`, `--viz-*` tokens). |
 | 1.2.1 | 2026-10-12 | Form sections numbered like the progress panel (1 … 9) instead of letters (A, B, C, D, W, W1, ✓); `.qa__letter` gets `min-width` + padding for *7–9*. |
 | 1.2.0 | 2026-10-12 | **Accents move from the Gemini gradient to a faded teal → green → lime gradient** (`--gradient-accent`): primary button, active step, chips, tabs, avatar, pool bar, position numbers, loader, form letters, links, focus ring, charts, e-mail header. The Gemini gradient stays for the brand only (top bar logo, `> GCA` wordmark). Softer critical red `#e78284`; done / failed form letters become tinted outlines; glows reduced. New hero illustration: isometric 1980s desk with a faded black & white poster (replaces the laptop and the Catppuccin paw print). |

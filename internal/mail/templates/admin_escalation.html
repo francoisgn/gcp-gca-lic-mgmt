@@ -7,6 +7,7 @@
 <tr><td style="color:#a6adc8;">Division</td><td>{{.Division}}</td></tr>
 <tr><td style="color:#a6adc8;">Entity</td><td>{{.Entity}}</td></tr>
 <tr><td style="color:#a6adc8;">Project</td><td>{{.Project}}</td></tr>
+<tr><td style="color:#a6adc8;vertical-align:top;">Reason</td><td style="white-space:pre-wrap;word-break:break-word;">{{or .EscalationReason "Not provided"}}</td></tr>
 {{if .Comment}}<tr><td style="color:#a6adc8;">Comment</td><td>{{.Comment}}</td></tr>{{end}}
 </table>
 <p><a href="{{.PortalURL}}/admin#approvals" style="color:#8fcfba;">Review it in the portal</a></p>

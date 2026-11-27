@@ -44,7 +44,7 @@ func TestExternalAccounts(t *testing.T) {
 		t.Fatalf("external: outcome=%s reason=%q", dir.Outcome, dir.Reason)
 	}
 	if _, err := e.Svc.Escalate(ctx, e.User("anna.dupont.ext@example.com"), dir.RequestID,
-		service.EscalationInput{Division: "D", Entity: "E", Project: "P"}); err != nil {
+		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := e.Svc.Approve(ctx, "alex.martin@example.com", dir.RequestID)
@@ -103,7 +103,7 @@ func TestNotifications(t *testing.T) {
 	// Escalation: user + every admin (super admins excluded).
 	dir, _ := e.Request(t, "anna.ko@example.com")
 	if _, err := e.Svc.Escalate(ctx, e.User("anna.ko@example.com"), dir.RequestID,
-		service.EscalationInput{Division: "D", Entity: "E", Project: "P"}); err != nil {
+		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
 	if got := events(notifications(t, e, "anna.ko@example.com")); strings.Join(got, ",") != "request_escalated" {
@@ -128,7 +128,7 @@ func TestNotifications(t *testing.T) {
 	// Approval without seat: "approved (queued)" now, "license active" later.
 	dir, _ = e.Request(t, "bob.ko@example.com")
 	if _, err := e.Svc.Escalate(ctx, e.User("bob.ko@example.com"), dir.RequestID,
-		service.EscalationInput{Division: "D", Entity: "E", Project: "P"}); err != nil {
+		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := e.Svc.Approve(ctx, "alex.martin@example.com", dir.RequestID)
@@ -285,7 +285,7 @@ func TestConsumption(t *testing.T) {
 	}
 	dir, _ := e.Request(t, "anna.dupont.ext@example.com")
 	if _, err := e.Svc.Escalate(ctx, e.User("anna.dupont.ext@example.com"), dir.RequestID,
-		service.EscalationInput{Division: "D", Entity: "E", Project: "P"}); err != nil {
+		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := e.Svc.Approve(ctx, "alex.martin@example.com", dir.RequestID)

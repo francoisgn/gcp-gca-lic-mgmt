@@ -64,6 +64,7 @@ type Request struct {
 	EscEntity   *string    `db:"esc_entity" json:"escEntity"`
 	EscProject  *string    `db:"esc_project" json:"escProject"`
 	EscComment  *string    `db:"esc_comment" json:"escComment"`
+	EscReason   *string    `db:"esc_reason" json:"escReason"` // mandatory since migration 0007, NULL before
 
 	Decision       *domain.Decision `db:"decision" json:"decision"`
 	DecidedAt      *time.Time       `db:"decided_at" json:"decidedAt"`

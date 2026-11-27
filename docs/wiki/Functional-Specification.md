@@ -28,8 +28,8 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 |---|---|---|
 | 🟢 **Active** | Google lists the user in the pool | Since · Until (+ relative) · Last usage · Removal date if unused · reminder of the 7-day rule · VS Code set-up · usage rules (CLI forbidden). All steps green. |
 | 🟠 **Buffer** | a pending buffer entry exists | Date of buffering, pending step, retries, **position x / n**, mention *priority assignment*, "come back in ~10 minutes". The failing step is orange on the left. |
-| 🔵 **Case 0.1 — pending admin** | escalated request waiting | State, **greyed read-only form** with the previous answers, records counter (*n requests · m rejected*), list of admins (not super admins), previous rejections if any. |
-| 🔴 **Case 0.2 — rejected** | last request rejected | Rejections counter, table of rejected requests (10 per page): request date, escalation input, rejection date / admin, reason. Button *"I think this is not legitimate — submit a new request"* reopens the form (pre-filled). |
+| 🔵 **Case 0.1 — pending admin** | escalated request waiting | State, **greyed read-only form** with the previous answers and the escalation reason, records counter (*n requests · m rejected*), list of admins (not super admins), previous rejections if any. |
+| 🔴 **Case 0.2 — rejected** | last request rejected | Rejections counter, table of rejected requests (10 per page): request date, escalation input (with the reason given by the user, *Not provided* for older requests), rejection date / admin, reason. Button *"I think this is not legitimate — submit a new request"* reopens the form (pre-filled). |
 | 🔵 **Case 1 — waiting list** | request validated, pool exhausted | "Pool exhausted", request date, queue date, **position #x of n**, *Leave the waiting list*. |
 | 🔴 **Directory KO** | directory KO after a buffered retry | Reason + *Escalate* / *Withdraw*. |
 | **Case 2 — new** | none of the above | If no seat (Google available − reservations ≤ 0): **red box on faded red background** "Pool exhausted — you will join the waiting list at position #X", then the standard process. |
@@ -41,7 +41,7 @@ When the user has no active license, a **Previous licenses** table shows each fo
 1. Steps 1 → 4 in the browser (no server call). Server-side validation is repeated on submission.
 2. **Step 5** — `POST /api/request/directory`: the request is stored as a draft and the directory is called (5 s).
    - ✅ OK → site, business unit, masked GPS code; the answers are frozen.
-   - 🔴 functional KO (account KO, no / invalid GPS code, GPS code not in the allowlist, unknown account, **external account**) → *Withdraw* or *Escalate*. Escalation (**step 6**) asks for division, entity, project and an optional comment, then lists the admins to contact.
+   - 🔴 functional KO (account KO, no / invalid GPS code, GPS code not in the allowlist, unknown account, **external account**) → *Withdraw* or *Escalate*. Escalation (**step 6**) asks for division, entity, project, a **reason** (mandatory, 10 to 1000 characters once trimmed, counted in characters; checked in the browser and again by the server, which is the only rule for a direct `POST /api/request/{id}/escalate`) and an optional comment, then lists the admins to contact. The reason is stored with the request (`esc_reason`), shown to the administrators (approval card and e-mail) and kept in the user's history; escalations sent before it became mandatory display *Not provided*.
    - 🟠 technical KO (timeout, 5xx, network) → **the process stops**: message *"Enterprise directory unavailable — try again in a few minutes"*, nothing is buffered or reserved, the button stays available. The failure is recorded in the technical KPIs.
 3. **Steps 7 · 8 · 9** (one form section, badge *7–9*) — `POST /api/request/{id}/submit` with a loading animation; **10 s budget**:
    - seat available → credentials, license, e-mail → 🟢 *Your license is active*;
@@ -126,7 +126,7 @@ Limits to know: the `shadow_skip` entries of the recurring jobs repeat at every 
 
 | Tab | Actions |
 |---|---|
-| Approvals | Directory answer, escalation details, form answers → **Approve** (assign or queue) / **Reject** (reason mandatory, kept in the user's history, e-mail sent) |
+| Approvals | Directory answer, escalation details (division · entity · project, **Reason**, comment), form answers → **Approve** (assign or queue) / **Reject** (reason mandatory, kept in the user's history, e-mail sent). A card never shows an empty error block: the directory reason when there is one, otherwise a neutral notice — *No directory answer recorded*, or *Imported* when the request did not come from the form (`origin` ≠ `FORM`). Missing escalation details or form answers read *Not provided* |
 | Waiting list | Position, waiting since, priority → remove a user |
 | Buffer | Stage, attempts, last error → **Retry now**; abandoned entries |
 | Assign & transfer | Assign a license to an e-mail (source admin) · **Transfer** a license from A to B atomically (A ends with *Admin removal*) |

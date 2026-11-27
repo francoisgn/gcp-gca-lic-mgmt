@@ -261,6 +261,9 @@
     <div class="field"><label for="esc-entity">Entity</label><input id="esc-entity" type="text" maxlength="120" required></div>
     <div class="field"><label for="esc-project">Project</label><input id="esc-project" type="text" maxlength="120" required></div>
   </div>
+  <div class="field" style="margin-top: 16px"><label for="esc-reason">Reason</label>
+    <textarea id="esc-reason" required aria-describedby="esc-reason-hint" data-min="{{escReasonMin}}" data-max="{{escReasonMax}}" placeholder="Why do you need the license although the automatic approval refused it?"></textarea>
+    <div class="help" id="esc-reason-hint">Required, {{escReasonMin}} to {{escReasonMax}} characters — shown to the administrators and kept in your history. <span id="esc-reason-count" aria-live="polite"></span></div></div>
   <div class="field"><label for="esc-comment">Additional comment for administrators <span class="text-faint">(optional)</span></label><textarea id="esc-comment" maxlength="2000"></textarea></div>
   <div class="actions"><button class="btn btn--primary" type="button" id="escalate-btn">{{icon "send"}} Send to administrators</button></div>
   <div id="escalation-result"></div>

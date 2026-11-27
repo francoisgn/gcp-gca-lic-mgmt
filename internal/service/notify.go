@@ -103,8 +103,11 @@ type adminEscalationMail struct {
 	Division  string
 	Entity    string
 	Project   string
-	Comment   string
-	External  bool
+	// EscalationReason is typed by the requester: escaped by the HTML
+	// template, indented by the text one, never used in a header.
+	EscalationReason string
+	Comment          string
+	External         bool
 }
 
 func (s *Service) base(email string) mailBase {
@@ -197,7 +200,7 @@ func (s *Service) notifyEscalated(ctx context.Context, req *store.Request) {
 		s.notify(ctx, EvAdminEscalation, "admin_escalation", admin, "[GCA portal] New request to review: "+req.UserEmail,
 			adminEscalationMail{mailBase: s.base(admin), Requester: req.UserEmail, Reason: strOr(req.DirReason, ""),
 				Division: strOr(req.EscDivision, ""), Entity: strOr(req.EscEntity, ""), Project: strOr(req.EscProject, ""),
-				Comment: strOr(req.EscComment, ""), External: s.Policy.IsExternal(req.UserEmail)}, &req.ID)
+				EscalationReason: strOr(req.EscReason, ""), Comment: strOr(req.EscComment, ""), External: s.Policy.IsExternal(req.UserEmail)}, &req.ID)
 	}
 }
 

@@ -6,6 +6,7 @@ Hello {{.Name}},
   Division          : {{.Division}}
   Entity            : {{.Entity}}
   Project           : {{.Project}}
+  Reason            : {{or (indent .EscalationReason) "Not provided"}}
 {{if .Comment}}  Comment           : {{.Comment}}
 {{end}}
 Review it in the portal: {{.PortalURL}}/admin#approvals

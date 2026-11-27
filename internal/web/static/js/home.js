@@ -265,15 +265,32 @@
     block.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const btn = document.getElementById('escalate-btn');
     btn.onclick = () => busy(btn, () => escalate(requestId));
+    const reason = document.getElementById('esc-reason');
+    reason.oninput = () => {
+      const n = [...reason.value.trim()].length;
+      const count = document.getElementById('esc-reason-count');
+      count.textContent = n ? `${n} / ${reason.dataset.max}` : '';
+      count.classList.toggle('text-warn', n > 0 && (n < Number(reason.dataset.min) || n > Number(reason.dataset.max)));
+    };
   }
 
   async function escalate(requestId) {
     const val = (id) => document.getElementById(id).value.trim();
-    const body = { division: val('esc-division'), entity: val('esc-entity'), project: val('esc-project'), comment: val('esc-comment') };
+    const body = { division: val('esc-division'), entity: val('esc-entity'), project: val('esc-project'), reason: val('esc-reason'), comment: val('esc-comment') };
     if (!body.division || !body.entity || !body.project) {
       toast('Division, entity and project are required.', 'warn');
       return;
     }
+    // Same rule as the server: trimmed, counted in characters (code points).
+    const reason = document.getElementById('esc-reason');
+    const [min, max, n] = [Number(reason.dataset.min), Number(reason.dataset.max), [...body.reason].length];
+    if (n < min || n > max) {
+      toast(n < min ? `Please give a reason of at least ${min} characters.` : `The reason is limited to ${max} characters.`, 'warn');
+      reason.setAttribute('aria-invalid', 'true');
+      reason.focus();
+      return;
+    }
+    reason.removeAttribute('aria-invalid');
     try {
       const res = await api('POST', `/api/request/${requestId}/escalate`, body);
       document.querySelectorAll('#escalation input, #escalation textarea').forEach((i) => { i.readOnly = true; });

@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"html/template"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +13,9 @@ import (
 
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/auth"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/config"
+	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/domain"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/jobs"
+	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/store"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/testenv"
 )
 
@@ -277,5 +281,76 @@ func TestShadowBadge(t *testing.T) {
 		if _, body := get(t, shadow, c.user, c.path); strings.Contains(body, badge) != c.admin {
 			t.Errorf("%s %s: shadow badge = %v, want %v", c.user, c.path, !c.admin, c.admin)
 		}
+	}
+}
+
+// Approval cards never show an empty error block: the directory reason when
+// there is one, a neutral notice otherwise ("Imported" for a request that did
+// not come from the form); missing escalation details read "Not provided".
+func TestApprovalCards(t *testing.T) {
+	ts, e := newServer(t)
+	ctx := context.Background()
+	pending, err := e.DB.PendingAdminRequests(ctx)
+	if err != nil || len(pending) < 2 {
+		t.Fatalf("pending = %d, %v", len(pending), err)
+	}
+	// An escalation sent before the reason became mandatory, whose directory
+	// answer was not recorded.
+	old := pending[0]
+	old.DirReason, old.EscReason, old.Answers = nil, nil, map[string]string{}
+	if err := e.DB.UpdateRequest(ctx, &old); err != nil {
+		t.Fatal(err)
+	}
+	// A request created by an importer.
+	now := e.Clock.Now()
+	imp := &store.Request{UserEmail: "imported.user@example.com", Status: domain.ReqDraft, Origin: "MIGRATION", Duration: "1M"}
+	if err := e.DB.CreateRequest(ctx, imp); err != nil {
+		t.Fatal(err)
+	}
+	imp.Status, imp.EscalatedAt = domain.ReqPendingAdmin, &now
+	if err := e.DB.UpdateRequest(ctx, imp); err != nil {
+		t.Fatal(err)
+	}
+
+	code, body := get(t, ts, "alex.martin@example.com", "/admin")
+	if code != 200 {
+		t.Fatalf("HTTP %d", code)
+	}
+	card := func(id int64) string {
+		_, rest, ok := strings.Cut(body, fmt.Sprintf(`data-request="%d"`, id))
+		if !ok {
+			t.Fatalf("no card for request %d", id)
+		}
+		c, _, _ := strings.Cut(rest, "</article>")
+		return c
+	}
+	for name, tc := range map[string]struct {
+		id        int64
+		want, not []string
+	}{
+		"with reason": {pending[1].ID,
+			[]string{`data-dir-answer="reason"`, template.HTMLEscapeString(*pending[1].DirReason), `<span class="user-text">` + template.HTMLEscapeString(*pending[1].EscReason)},
+			[]string{`data-dir-answer="none"`, "Not provided"}},
+		"old escalation": {old.ID,
+			[]string{`data-dir-answer="none">No directory answer recorded<`, `Reason:</span> <span class="text-faint">Not provided</span>`},
+			[]string{"alert--ko", "Imported"}},
+		"imported": {imp.ID,
+			[]string{`data-dir-answer="none">Imported<`, "Not provided · Not provided · Not provided"},
+			[]string{"alert--ko", "No directory answer recorded"}},
+	} {
+		c := card(tc.id)
+		for _, w := range tc.want {
+			if !strings.Contains(c, w) {
+				t.Errorf("%s: %q missing in\n%s", name, w, c)
+			}
+		}
+		for _, n := range tc.not {
+			if strings.Contains(c, n) {
+				t.Errorf("%s: unexpected %q", name, n)
+			}
+		}
+	}
+	if strings.Contains(card(old.ID), ":</span> </li>") {
+		t.Error("empty form answer displayed as a blank")
 	}
 }

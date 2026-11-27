@@ -49,22 +49,28 @@
       <div class="split">
         <div class="stack">
           <div class="eyebrow">Directory answer</div>
-          <div class="alert alert--ko" style="margin: 0"><span class="alert__icon">{{icon "x"}}</span><div><p>{{str .DirReason}}</p></div></div>
+          {{- /* Never an empty error block: the refusal reason when the directory gave one, a neutral notice otherwise. */}}
+          {{- if str .DirReason}}
+          <div class="alert alert--ko" style="margin: 0" data-dir-answer="reason"><span class="alert__icon">{{icon "x"}}</span><div><p>{{str .DirReason}}</p></div></div>
+          {{- else}}
+          <div class="notice" data-dir-answer="none">{{if ne .Origin "FORM"}}Imported{{else}}No directory answer recorded{{end}}</div>
+          {{- end}}
           <div class="dir-chips">
-            <span class="badge badge--plain">Account {{str .DirAccountStatus}}</span>
-            <span class="badge badge--plain">Site {{str .DirSite}}</span>
-            <span class="badge badge--plain">BU {{str .DirBusinessUnit}}</span>
+            <span class="badge badge--plain">Account {{or (str .DirAccountStatus) "—"}}</span>
+            <span class="badge badge--plain">Site {{or (str .DirSite) "—"}}</span>
+            <span class="badge badge--plain">BU {{or (str .DirBusinessUnit) "—"}}</span>
             {{$g := str .DirGPSCode}}<span class="badge badge--plain">GPS {{if $g}}{{$g}}{{else}}—{{end}}</span>
           </div>
           <div class="eyebrow" style="margin-top: 16px">Escalation</div>
-          <div>{{str .EscDivision}} · {{str .EscEntity}} · {{str .EscProject}}</div>
-          {{with .EscComment}}<p class="text-muted">“{{.}}”</p>{{end}}
+          <div>{{or (str .EscDivision) "Not provided"}} · {{or (str .EscEntity) "Not provided"}} · {{or (str .EscProject) "Not provided"}}</div>
+          <div data-esc-reason><span class="text-muted">Reason:</span> {{if str .EscReason}}<span class="user-text">{{str .EscReason}}</span>{{else}}<span class="text-faint">Not provided</span>{{end}}</div>
+          {{with .EscComment}}<p class="text-muted user-text">“{{.}}”</p>{{end}}
         </div>
         <div class="stack">
           <div class="eyebrow">Form answers</div>
           {{- $r := .}}
           <ul class="list-plain">
-            {{- range $p.Questions}}<li><span class="text-muted">{{.Label}}:</span> {{index $r.Answers .ID}}</li>{{end}}
+            {{- range $p.Questions}}<li><span class="text-muted">{{.Label}}:</span> {{with index $r.Answers .ID}}{{.}}{{else}}<span class="text-faint">Not provided</span>{{end}}</li>{{end}}
           </ul>
         </div>
       </div>

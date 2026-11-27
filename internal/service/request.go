@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/auth"
@@ -215,7 +216,45 @@ type EscalationInput struct {
 	Division string `json:"division"`
 	Entity   string `json:"entity"`
 	Project  string `json:"project"`
+	Reason   string `json:"reason"` // why an administrator should grant the license (mandatory)
 	Comment  string `json:"comment"`
+}
+
+// Bounds of the escalation reason, in characters (not bytes) once trimmed.
+const (
+	EscalationReasonMin = 10
+	EscalationReasonMax = 1000
+)
+
+// cleanFreeText normalises a multi-line text typed by a user: line endings
+// become "\n", the other control characters are dropped (the text is stored,
+// displayed and sent by e-mail) and the result is trimmed.
+func cleanFreeText(s string) string {
+	s = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u2028", "\n", "\u2029", "\n").Replace(s)
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\t':
+			return r
+		case unicode.IsControl(r), r == utf8.RuneError:
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(s)
+}
+
+// validEscalationReason trims the reason and checks its length.
+func validEscalationReason(raw string) (string, error) {
+	reason := cleanFreeText(raw)
+	switch n := utf8.RuneCountInString(reason); {
+	case n == 0:
+		return "", badRequest("Please explain why you need the license: the reason is required.")
+	case n < EscalationReasonMin:
+		return "", badRequest("The reason is too short: at least %d characters are expected.", EscalationReasonMin)
+	case n > EscalationReasonMax:
+		return "", badRequest("The reason is limited to %d characters.", EscalationReasonMax)
+	}
+	return reason, nil
 }
 
 // Escalate sends a request in functional KO to the administrators.
@@ -233,8 +272,12 @@ func (s *Service) Escalate(ctx context.Context, user auth.Identity, requestID in
 	if utf8.RuneCountInString(in.Comment) > 2000 {
 		return nil, badRequest("The comment is limited to 2000 characters.")
 	}
+	reason, err := validEscalationReason(in.Reason)
+	if err != nil {
+		return nil, err
+	}
 	var req *store.Request
-	err := s.DB.Tx(ctx, func(q store.Q) error {
+	err = s.DB.Tx(ctx, func(q store.Q) error {
 		var err error
 		if req, err = s.ownedRequest(ctx, q, user, requestID); err != nil {
 			return err
@@ -246,6 +289,7 @@ func (s *Service) Escalate(ctx context.Context, user auth.Identity, requestID in
 		req.Status = domain.ReqPendingAdmin
 		req.EscalatedAt = &now
 		req.EscDivision, req.EscEntity, req.EscProject = &in.Division, &in.Entity, &in.Project
+		req.EscReason = &reason
 		if in.Comment != "" {
 			req.EscComment = &in.Comment
 		}
