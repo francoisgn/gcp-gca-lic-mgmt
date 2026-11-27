@@ -16,7 +16,7 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 | 2 | b | Gemini Code Assist training | "Yes, I completed it" | 🔴 "Not yet" → link to the training (when `links.training` is set), process blocked |
 | 3 | c | Duration | 7 days · 1 month · 3 months · 6 months · 1 year | — |
 | 4 | d | Usage details | every question valid (questions from `policy.yaml`, each answer unlocks the next) | — |
-| 5 | W | Directory validation | account OK + eligible role code | 🔴 functional KO · 🟠 directory timeout (buffer) |
+| 5 | W | Directory validation | account OK + eligible role code | 🔴 functional KO · 🟠 directory unavailable (the process stops, the user tries again — not buffered) |
 | 6 | W1 | Admin validation | approved | ⚪ grey when not needed · 🔵 waiting · 🔴 rejected |
 | 7 | X | Cloud credentials | IAM bundle granted | 🟠 timeout → buffer |
 | 8 | Y | License assignment | license assigned in Google | 🔵 waiting list · 🟠 timeout → buffer |
@@ -31,7 +31,7 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 | 🔵 **Case 0.1 — pending admin** | escalated request waiting | State, **greyed read-only form** with the previous answers and the escalation reason, records counter (*n requests · m rejected*), list of admins (not super admins), previous rejections if any. |
 | 🔴 **Case 0.2 — rejected** | last request rejected | Rejections counter, table of rejected requests (10 per page): request date, escalation input (with the reason given by the user, *Not provided* for older requests), rejection date / admin, reason. Button *"I think this is not legitimate — submit a new request"* reopens the form (pre-filled). |
 | 🔵 **Case 1 — waiting list** | request validated, pool exhausted | "Pool exhausted", request date, queue date, **position #x of n**, *Leave the waiting list*. |
-| 🔴 **Directory KO** | directory KO after a buffered retry | Reason + *Escalate* / *Withdraw*. |
+| 🔴 **Directory KO** | functional KO of the directory check, not yet escalated or withdrawn | Reason + *Escalate* / *Withdraw*. |
 | **Case 2 — new** | none of the above | If no seat (Google available − reservations ≤ 0): **red box on faded red background** "Pool exhausted — you will join the waiting list at position #X", then the standard process. |
 
 When the user has no active license, a **Previous licenses** table shows each former license (from, to, duration, end reason: *Unused*, *Expired*, *Admin removal*, *Removed outside the portal*, *Subscription ended*).
@@ -175,7 +175,7 @@ See [[KPIs and Observability]]. Includes:
 
 Directory column: badge of the last monthly re-check (hover = changed fields, reason or error). Actions on the selection: **Re-check directory** (now, instead of waiting for the anniversary) and **Accept directory changes** (the current directory values become the reference, flag cleared).
 
-**Deviations and back-port.** A license assigned in Google but unknown to the portal (previous tool, console) is a *Google only* deviation. *Back-port* (per line, or **Back-port all** — 200 per click) adopts it:
+**Deviations and back-port.** A license assigned in Google but unknown to the portal (assigned in the console or by another tool) is a *Google only* deviation. *Back-port* (per line, or **Back-port all** — 200 per click) adopts it:
 
 | Step | Rule |
 |---|---|
@@ -236,5 +236,5 @@ Every user can send an improvement idea, a problem or a question. It becomes a J
 | Role | Source | Rights |
 |---|---|---|
 | User | anyone allowed through IAP | own license, feedback |
-| Admin | `config/roles.yaml` → `admins` — the 5–10 representatives of the business units | + admin page, observability, inventory, deviations — every business unit |
+| Admin | `config/roles.yaml` → `admins` | + admin page, observability, inventory, deviations — every business unit |
 | Super admin | `config/roles.yaml` → `super_admins` | + force refresh, run jobs, re-date from external grants, simulation (dev) |

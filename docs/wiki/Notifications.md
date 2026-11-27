@@ -1,6 +1,6 @@
 # E-mail notifications
 
-One e-mail per change of step, to the user concerned (and to the administrators for a new escalation). Templates: `internal/mail/templates/*.html|.txt` — **mock-ups** to be replaced by the corporate versions (same file names, same data fields).
+One e-mail per change of step, to the user concerned (and to the administrators for a new escalation). Templates: `internal/mail/templates/*.html|.txt` — **generic templates**: adapt the wording and the visual identity to your organization (same file names, same data fields).
 
 ## Event matrix
 

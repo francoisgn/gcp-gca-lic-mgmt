@@ -19,7 +19,7 @@ import (
 )
 
 // Back-port: adopt a license that exists in Google but not in the database
-// (GOOGLE_ONLY deviation) — typically a license assigned by the previous tool
+// (GOOGLE_ONLY deviation) — typically a license assigned by another tool
 // or directly in the console. Google is the source of truth, so the license is
 // kept; the portal only takes over its management:
 //

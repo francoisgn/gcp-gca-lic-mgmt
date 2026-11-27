@@ -72,7 +72,7 @@ A tag without its changelog section fails the *Release* workflow (the image is s
 
 ## GitLab CI/CD — keyless delivery to Google Cloud
 
-`.gitlab-ci.yml` runs the same checks as GitHub Actions and delivers the portal from the internal GitLab, with **Workload Identity Federation**: no service account key, anywhere.
+`.gitlab-ci.yml` runs the same checks as GitHub Actions and delivers the portal from GitLab (GitLab.com or self-managed), with **Workload Identity Federation**: no service account key, anywhere.
 
 ```
 lint ──┬─ lint:go          gofmt · go vet · staticcheck · govulncheck

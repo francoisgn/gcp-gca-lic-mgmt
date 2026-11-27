@@ -58,7 +58,7 @@ notifications:
   removed_admin: true            # user: removed by an administrator (incl. transfer, mass removal)
   removed_subscription: true     # user: no seat in the renewed subscription, back in the queue
 
-# "d) Usage details" step. Mirror the fields of the current request form here.
+# "d) Usage details" step. Replace these placeholder questions with your own.
 # Each answered question unlocks the next one.
 questions:
   - id: use_case

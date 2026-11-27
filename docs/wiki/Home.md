@@ -26,7 +26,7 @@ Self-service portal managing **Gemini Code Assist Standard / Enterprise** licens
 | Deploy it | [[Configuration]] · [[Deployment]] · [[Continuous Integration]] |
 | Operate it | [[Runbook]] · [[Scheduled Jobs]] · [[Security]] |
 | Change the look | [[Design Language]] |
-| Know what is still to validate | [[Open Questions]] |
+| Know the assumptions to review before adopting | [[Open Questions]] |
 
 ## Key principles
 

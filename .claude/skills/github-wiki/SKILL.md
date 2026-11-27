@@ -21,7 +21,7 @@ sources are versioned in `docs/wiki/` and mirrored by
    with Playwright at 1440 px (and 390 px for mobile), hide the DEV bar.
 6. Diagrams: Mermaid blocks (rendered by GitHub) or ASCII art in code blocks.
 7. English, short sentences, tables over prose; RAG emojis 🟢 🟠 🔴 for statuses.
-8. Never mention the company name or internal URLs: use `example.com`.
+8. Never use real organization names or URLs; use `example.com`.
 9. Update the page in the **same pull request** as the code change it documents.
    Design changes also go to `DESIGN.md` (changelog at the bottom).
 

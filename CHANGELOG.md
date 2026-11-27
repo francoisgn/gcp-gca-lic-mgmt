@@ -32,8 +32,8 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 - The release workflow fills in a release drafted in the GitHub UI.
 
 - **Consumption** by business unit or role code on the observability page (active, share, unused, external; role codes outside the allowlist flagged): display only, no quota. A line opens the inventory filtered on it.
-- Inventory by pages of 200 rows (every license reachable at 5,000+ seats) and role-code filter.
-- **Back-port with directory check** (parallel run with the previous tool): Google-only licenses adopted per line or with *Back-port all* (200 per click); directory unavailable = not back-ported; non-eligible / unknown users back-ported and flagged; `backported_at` recorded (inventory *Source → back-ported*), IAM bundle group joined, no e-mail; the user's progress panel shows the form steps as not done and the administrator validation.
+- Inventory by pages of 200 rows (every license reachable, whatever the pool size) and role-code filter.
+- **Back-port with directory check** (adoption of licenses assigned outside the portal): Google-only licenses adopted per line or with *Back-port all* (200 per click); directory unavailable = not back-ported; non-eligible / unknown users back-ported and flagged; `backported_at` recorded (inventory *Source → back-ported*), IAM bundle group joined, no e-mail; the user's progress panel shows the form steps as not done and the administrator validation.
 - *Open deviations per day* split Google only / portal only, with back-ported licenses per day.
 - GitLab CI hardening: `IMAGE_REGISTRY` selects the registry of every Docker Hub image (internal mirror), the Go build cache is kept per job type, and the *Continuous Integration* page gains hardening notes (pull policy, environment naming, Terraform plan / manual apply with a dedicated identity).
 - **Deployer bound to one branch** (Terraform `deploy_branch`, empty by default = unchanged): the deployer service account trusts a single subject (`project_path:…:ref_type:branch:ref:<branch>`) instead of the whole project path; tag pipelines then no longer deploy (`GCP_DEPLOY_TAGS=false`). An existing, shared workload identity pool can be used with `wif_pool_name` / `wif_provider_name` (empty = dedicated pool, as before); `deploy_branch` is then required.
@@ -75,7 +75,7 @@ First alpha: complete feature set, validated with the simulators (fake Google AP
 - CI: lint, vulnerability scan, race-detector tests on PostgreSQL, Terraform validation, container image on GHCR, secret scan; GitHub release from this changelog on every version tag.
 
 ### Known limitations
-- E-mail templates are mock-ups (corporate versions to come).
+- E-mail templates are generic: adapt the wording and the visual identity to your organization.
 - Questions of the request form are placeholders (`config/policy.yaml`).
 - Open points: see the *Open Questions* page of the wiki.
 
