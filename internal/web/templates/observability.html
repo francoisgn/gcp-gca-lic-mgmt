@@ -82,6 +82,12 @@
       </tbody>
     </table></div>
   </details>
+  <details class="disclosure" id="redate">
+    <summary>Re-date adopted licenses from external grants</summary>
+    <p class="text-muted" style="font-size: 13px">Gives the active licenses adopted by a back-port the assignment date, expiry date and duration of their external grant (<span class="mono">external_grants</span>), for grants imported or corrected after the back-port. The dry run changes nothing; applying is a separate, confirmed step that writes to the portal database only: nothing is sent to Google and nobody is e-mailed.</p>
+    <div class="row"><button class="btn btn--secondary" type="button" id="redate-dry-run">Dry run</button></div>
+    <div id="redate-result" style="margin-top: 12px" aria-live="polite"></div>
+  </details>
   {{- if eq $s.GoogleMode "fake"}}
   <details class="disclosure">
     <summary>Simulation (fake Google API — development only)</summary>

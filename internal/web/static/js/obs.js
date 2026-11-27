@@ -583,6 +583,87 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Super admin: re-date the adopted licenses from their external grants.
+  // The dry run only reads; the apply is a second, confirmed call.
+  // ---------------------------------------------------------------------------
+  const redateBtn = document.getElementById('redate-dry-run');
+  if (redateBtn) {
+    const out = document.getElementById('redate-result');
+    const n = (v) => new Intl.NumberFormat('en-GB').format(v);
+    const count = (id, label, value, sub) => el('div', { class: 'kpi', id }, el('div', { class: 'kpi__label' }, label),
+      el('div', { class: 'kpi__value' }, n(value)), sub ? el('div', { class: 'kpi__sub' }, sub) : null);
+    const cell = (v, warn) => el('td', { class: `num${warn && v ? ' text-warn' : ''}` }, n(v));
+
+    function renderRedate(r, applied) {
+      const nodes = [];
+      if (applied) {
+        nodes.push(GCA.alertBox('ok', `${n(applied.changed)} license(s) re-dated`,
+          el('p', {}, 'Written to the portal database and audited (license.redate). The dry run below was computed again after the change.')));
+      }
+      if (!r.grants) {
+        nodes.push(GCA.alertBox('info', 'No external grant: nothing to re-date',
+          el('p', {}, 'The external_grants table is empty: no license would change, and there is nothing to apply. Import the grants first.')));
+      } else if (!r.changed) {
+        nodes.push(GCA.alertBox('ok', 'Nothing to change', el('p', {}, 'Every eligible license that has an external grant already carries its dates.')));
+      }
+      nodes.push(el('div', { class: 'kpis' },
+        count('redate-changed', 'Changed', r.changed, 'dates differ from the grant'),
+        count('redate-unchanged', 'Unchanged', r.unchanged, 'already at the grant dates'),
+        count('redate-without', 'Without grant', r.withoutGrant, 'dates kept'),
+        count('redate-reserved', 'Reserved by admin', r.reserved, 'not eligible, dates kept')));
+      nodes.push(el('p', { class: 'text-muted', style: 'font-size: 13px', id: 'redate-scope' },
+        `${r.scope} Computed ${GCA.dateTime(r.at)} from ${n(r.grants)} external grant(s) and ${n(r.eligible)} eligible license(s).`));
+      const atOnce = r.removedAtOnce.expired + r.removedAtOnce.unused;
+      if (atOnce) {
+        nodes.push(GCA.alertBox('warn', `${n(atOnce)} license(s) would be removed by the next purge because of the new dates`,
+          el('p', { id: 'redate-at-once' }, `${n(r.removedAtOnce.expired)} expired (the expiry of the grant is already passed), ${n(r.removedAtOnce.unused)} unused. They are kept with the current dates.`)));
+      }
+      nodes.push(el('h4', { style: 'margin: 16px 0 4px' }, `Purge projection, ${r.projection.length - 1} days`),
+        el('p', { class: 'text-muted', style: 'font-size: 13px' },
+          `Licenses the purge would remove among the ${n(r.active)} active ones, with the dates as they are and with the new dates. Worst case: nobody uses their license from now on (unused after ${r.unusedDays} days, licenses reserved by admin never). "Next run" is a purge running now; each day is the following 24 hours, up to and including the time shown. A license is counted once, on the day it is removed.`),
+        el('div', { class: 'table-wrap' }, el('table', { id: 'redate-projection' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Purge'), el('th', { class: 'num' }, 'Expired (current)'), el('th', { class: 'num' }, 'Unused (current)'),
+            el('th', { class: 'num' }, 'Expired (new dates)'), el('th', { class: 'num' }, 'Unused (new dates)'))),
+          el('tbody', {}, r.projection.map((d) => el('tr', { dataset: { day: d.day } },
+            el('td', {}, d.day ? `Day ${d.day}` : 'Next run', el('span', { class: 'sub' }, d.day ? `until ${GCA.dateTime(d.to)}` : GCA.dateTime(d.to))),
+            cell(d.current.expired), cell(d.current.unused), cell(d.new.expired, d.new.expired !== d.current.expired), cell(d.new.unused, d.new.unused !== d.current.unused)))))));
+      if (r.changes.length) {
+        nodes.push(el('h4', { style: 'margin: 16px 0 4px' }, r.changed > r.changes.length ? `Changed licenses (first ${r.changes.length} of ${n(r.changed)})` : 'Changed licenses'),
+          el('div', { class: 'table-wrap' }, el('table', { id: 'redate-changes' },
+            el('thead', {}, el('tr', {}, el('th', {}, 'User'), el('th', {}, 'Assigned'), el('th', {}, 'Expires'), el('th', {}, 'Duration'), el('th', {}, 'Next purge'))),
+            el('tbody', {}, r.changes.map((c) => el('tr', {},
+              el('td', {}, c.userEmail),
+              el('td', {}, `${date(c.assignedAt)} → ${date(c.newAssignedAt)}`),
+              el('td', {}, `${date(c.expiresAt)} → ${date(c.newExpiresAt)}`),
+              el('td', { class: 'mono' }, c.duration === c.newDuration ? c.duration : `${c.duration} → ${c.newDuration}`),
+              el('td', {}, c.removedAtOnce ? el('span', { class: 'badge badge--warn' }, c.removedAtOnce === 'EXPIRED' ? 'Removed: expired' : 'Removed: unused') : null)))))));
+      }
+      if (r.changed) {
+        const apply = el('button', { class: 'btn btn--danger', type: 'button', id: 'redate-apply' }, `Apply: re-date ${n(r.changed)} license(s)`);
+        apply.addEventListener('click', async () => {
+          const { ok } = await confirm({
+            title: `Re-date ${n(r.changed)} license(s)?`,
+            text: `Their assignment date, expiry date and duration are replaced by the ones of their external grant, in the portal database only: nothing is sent to Google, nobody is e-mailed, and the change is audited.${atOnce ? ` The next purge would then remove ${n(atOnce)} of them.` : ''} If the licenses or the grants changed since this dry run, nothing is written.`,
+            confirmLabel: `Re-date ${n(r.changed)}`, danger: true });
+          if (!ok) return;
+          await busy(apply, async () => {
+            try {
+              const done = await api('POST', '/api/super/redate/apply', { expected: r.changed }, { timeoutMs: 120000 });
+              renderRedate(await api('POST', '/api/super/redate', undefined, { timeoutMs: 120000 }), done);
+            } catch (err) { toast(err.message, 'ko', 8000); }
+          });
+        });
+        nodes.push(el('div', { class: 'row', style: 'margin-top: 12px' }, apply));
+      }
+      out.replaceChildren(...nodes);
+    }
+
+    redateBtn.addEventListener('click', () => busy(redateBtn, async () => {
+      try { renderRedate(await api('POST', '/api/super/redate', undefined, { timeoutMs: 120000 })); } catch (err) { toast(err.message, 'ko'); }
+    }));
+  }
+
+  // ---------------------------------------------------------------------------
   // Consumption by business unit / GPS code (display only, no quota)
   // ---------------------------------------------------------------------------
   let consBy = 'bu';

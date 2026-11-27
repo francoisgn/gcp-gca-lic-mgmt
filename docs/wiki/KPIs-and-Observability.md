@@ -40,6 +40,9 @@ Period selector: 14 / 30 / 90 days.
 ## Jobs
 Last run, trigger, status and summary of each job; *Run now* for super admins.
 
+## Re-date from external grants (super admins)
+Dry run (counts, changed licenses, 14-day purge projection with the current and with the new dates) and confirmed apply: see [[Functional Specification]], *Re-date from external grants*.
+
 ## Logs and alerts (Cloud Logging / Monitoring)
 - JSON logs with `severity` / `message`: one access log per request (method, path, status, duration, user), one line per outbound call failure, one line per job run.
 - Log-based metrics (Terraform): `gcalm/job_errors` (label `job`), `gcalm/google_timeouts`.

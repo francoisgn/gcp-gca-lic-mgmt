@@ -111,6 +111,8 @@ func (s *Server) portalRoutes(mux *http.ServeMux) {
 	// Super admin API.
 	mux.Handle("POST /api/super/refresh", s.api(roles.RoleSuperAdmin, s.apiForceRefresh))
 	mux.Handle("POST /api/super/jobs/{name}", s.api(roles.RoleSuperAdmin, s.apiRunJob))
+	mux.Handle("POST /api/super/redate", s.api(roles.RoleSuperAdmin, s.apiRedateDryRun))
+	mux.Handle("POST /api/super/redate/apply", s.api(roles.RoleSuperAdmin, s.apiRedateApply))
 	mux.Handle("POST /api/super/sim/rollover", s.api(roles.RoleSuperAdmin, s.apiSimRollover))
 	mux.Handle("POST /api/super/sim/seats", s.api(roles.RoleSuperAdmin, s.apiSimSeats))
 	mux.Handle("POST /api/super/sim/remove", s.api(roles.RoleSuperAdmin, s.apiSimRemove))

@@ -289,6 +289,39 @@ func (s *Server) runJob(w http.ResponseWriter, ctx context.Context, name, actor 
 	return nil
 }
 
+// apiRedateDryRun reports what a re-date of the adopted licenses from their
+// external grants would change. It only reads, whatever the request body:
+// applying is another route.
+func (s *Server) apiRedateDryRun(w http.ResponseWriter, r *http.Request, _ auth.Identity) error {
+	report, err := s.svc.RedateDryRun(r.Context())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, report)
+	return nil
+}
+
+// apiRedateApply applies the re-date. `expected` is the number of changed
+// licenses of the dry run the super administrator confirmed: mandatory, and
+// refused when the current data gives another number.
+func (s *Server) apiRedateApply(w http.ResponseWriter, r *http.Request, id auth.Identity) error {
+	var in struct {
+		Expected *int `json:"expected"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	if in.Expected == nil {
+		return &service.UserError{Status: http.StatusBadRequest, Msg: "Run the dry run first, then confirm its number of changed licenses (expected)."}
+	}
+	report, err := s.svc.RedateApply(r.Context(), id.Email, *in.Expected)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, report)
+	return nil
+}
+
 func (s *Server) apiSimRollover(w http.ResponseWriter, r *http.Request, id auth.Identity) error {
 	var in struct {
 		Seats int `json:"seats"`

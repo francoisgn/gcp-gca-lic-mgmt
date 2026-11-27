@@ -406,3 +406,101 @@ func TestAdminReservationPages(t *testing.T) {
 		t.Fatalf("transfer to a holder: HTTP %d %v", code, v)
 	}
 }
+
+// Re-date from external grants: super administrators only; a plain call is a
+// dry run whatever its body, the apply is another route that needs the
+// confirmed number of changes.
+func TestRedateAPI(t *testing.T) {
+	ts, e := newServer(t)
+	ctx := context.Background()
+	const admin, super, adopted = "alex.martin@example.com", "super.admin@example.com", "ada.adopted@example.com"
+	post := func(user, path, body string) (int, map[string]any) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: auth.DevCookie, Value: user})
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var v map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&v)
+		return resp.StatusCode, v
+	}
+
+	// Without any external grant (the default): harmless, and it says so.
+	code, v := post(super, "/api/super/redate", "")
+	if code != 200 || v["applied"] != false || v["grants"] != 0.0 || v["changed"] != 0.0 || v["scope"] == "" || len(v["projection"].([]any)) != 15 {
+		t.Fatalf("dry run without grants: HTTP %d %v", code, v)
+	}
+
+	// One adopted license whose external grant is imported afterwards.
+	cur, err := e.DB.CurrentSubscription(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := e.Clock.Now()
+	lic := store.Assignment{UserEmail: adopted, SubscriptionID: cur.ID, Source: domain.SourceReconciled, Duration: "1M",
+		AssignedAt: now.AddDate(0, 0, -2), ExpiresAt: now.AddDate(0, 1, 0), LastUsageAt: &now, BackportedAt: &now}
+	if err := e.DB.InsertAssignment(ctx, &lic); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.DB.UpsertExternalGrant(ctx, store.ExternalGrant{UserEmail: adopted, AssignedAt: now.AddDate(0, -5, 0),
+		ExpiresAt: now.AddDate(0, 0, -1), Duration: "3M"}); err != nil {
+		t.Fatal(err)
+	}
+	duration := func() domain.Duration {
+		t.Helper()
+		a, err := e.DB.ActiveAssignment(ctx, adopted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Duration
+	}
+
+	// Refused to users and to administrators who are not super administrators.
+	for _, user := range []string{"jane.doe@example.com", admin} {
+		for _, call := range [][2]string{{"/api/super/redate", ""}, {"/api/super/redate/apply", `{"expected": 1}`}} {
+			if code, _ := post(user, call[0], call[1]); code != http.StatusForbidden {
+				t.Errorf("%s %s: HTTP %d, want 403", user, call[0], code)
+			}
+		}
+	}
+	// A plain call never applies, even when its body asks for it.
+	for _, body := range []string{"", `{}`, `{"apply": true, "expected": 1}`} {
+		code, v = post(super, "/api/super/redate", body)
+		day0 := v["projection"].([]any)[0].(map[string]any)
+		if code != 200 || v["applied"] != false || v["changed"] != 1.0 || day0["new"].(map[string]any)["expired"] != 1.0 ||
+			day0["current"].(map[string]any)["expired"] != 0.0 {
+			t.Fatalf("dry run %q: HTTP %d %v", body, code, v)
+		}
+	}
+	// The apply needs the confirmed number of changes, and the right one.
+	if code, _ = post(super, "/api/super/redate/apply", `{}`); code != http.StatusBadRequest {
+		t.Errorf("apply without expected: HTTP %d, want 400", code)
+	}
+	if code, _ = post(super, "/api/super/redate/apply", `{"expected": 2}`); code != http.StatusConflict {
+		t.Errorf("apply with a stale number: HTTP %d, want 409", code)
+	}
+	if duration() != "1M" {
+		t.Fatal("the license was re-dated by a dry run or a refused apply")
+	}
+	if code, v = post(super, "/api/super/redate/apply", `{"expected": 1}`); code != 200 || v["applied"] != true || v["changed"] != 1.0 || duration() != "3M" {
+		t.Fatalf("apply: HTTP %d %v, duration %s", code, v, duration())
+	}
+	if code, v = post(super, "/api/super/redate", ""); code != 200 || v["changed"] != 0.0 || v["unchanged"] != 1.0 {
+		t.Fatalf("dry run after the apply: HTTP %d %v", code, v)
+	}
+
+	// The panel is shown to super administrators only.
+	const panel = `id="redate-dry-run"`
+	if _, body := get(t, ts, super, "/observability"); !strings.Contains(body, panel) {
+		t.Error("observability: re-date panel missing for a super administrator")
+	}
+	if _, body := get(t, ts, admin, "/observability"); strings.Contains(body, panel) {
+		t.Error("observability: re-date panel shown to an administrator")
+	}
+}

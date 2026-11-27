@@ -15,5 +15,5 @@
 | Least privilege | Custom role limited to license operations on the billing account; IAM bundle only for licensed users; distroless non-root container. |
 | Data | Minimal personal data (e-mail, directory site / BU / GPS code, form answers). GPS code masked in the user UI. Cloud SQL encrypted at rest, TLS-only, PITR backups. Retention: technical KPIs 10 days, job history 30 days, e-mail journal 90 days. |
 | External accounts | `*.ext@` accounts are never approved automatically; an administrator decides; inventory filter and KPI. |
-| Audit | `audit_log` for every admin action (approve, reject, assign, transfer, remove, mass remove, deviation resolution, GPS codes added / removed, directory changes accepted, simulation) and for every write to Google skipped in read-only shadow mode (`shadow_skip`), plus the request history and the e-mail journal. |
+| Audit | `audit_log` for every admin action (approve, reject, assign, transfer, remove, mass remove, deviation resolution, GPS codes added / removed, directory changes accepted, re-date from external grants, simulation) and for every write to Google skipped in read-only shadow mode (`shadow_skip`), plus the request history and the e-mail journal. |
 | Dependencies | Go standard library + pgx, yaml, x/time, x/sync and Google official clients; Chart.js vendored (MIT). |

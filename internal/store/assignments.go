@@ -284,3 +284,44 @@ func (q Q) InventoryFacets(ctx context.Context) (Facets, error) {
 		FROM license_assignments WHERE ended_at IS NULL`).Scan(&f.Sites, &f.BusinessUnits, &f.Sources)
 	return f, err
 }
+
+// --- Re-date from external grants -------------------------------------------
+
+// LockAdoptedAssignments locks the active adopted (back-ported) licenses for
+// the rest of the transaction, so their dates cannot change between the
+// moment a re-date is computed and the moment it is written.
+func (q Q) LockAdoptedAssignments(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, `SELECT id FROM license_assignments
+		WHERE ended_at IS NULL AND backported_at IS NOT NULL ORDER BY id FOR UPDATE`)
+	return err
+}
+
+// Redate is the new dates and duration of one active license.
+type Redate struct {
+	ID         int64
+	AssignedAt time.Time
+	ExpiresAt  time.Time
+	Duration   domain.Duration
+}
+
+// RedateAssignments writes the dates and the duration of the given active
+// licenses in one statement and returns the number of licenses updated.
+// Nothing else is touched: the last usage, the rollover date and the
+// reservation flags are kept.
+func (q Q) RedateAssignments(ctx context.Context, changes []Redate) (int64, error) {
+	if len(changes) == 0 {
+		return 0, nil
+	}
+	ids := make([]int64, len(changes))
+	assigned := make([]time.Time, len(changes))
+	expires := make([]time.Time, len(changes))
+	durations := make([]string, len(changes))
+	for i, c := range changes {
+		ids[i], assigned[i], expires[i], durations[i] = c.ID, c.AssignedAt, c.ExpiresAt, string(c.Duration)
+	}
+	tag, err := q.db.Exec(ctx, `UPDATE license_assignments a
+		SET assigned_at = v.assigned_at, expires_at = v.expires_at, duration = v.duration
+		FROM unnest($1::bigint[], $2::timestamptz[], $3::timestamptz[], $4::text[]) AS v(id, assigned_at, expires_at, duration)
+		WHERE a.id = v.id AND a.ended_at IS NULL`, ids, assigned, expires, durations)
+	return tag.RowsAffected(), err
+}

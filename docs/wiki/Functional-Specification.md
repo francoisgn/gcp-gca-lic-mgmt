@@ -85,7 +85,7 @@ Dates of a **back-ported** license, first source available:
 | `google` | no grant, Google reports an assignment time | Google `assignTime` | back-port time + default duration | default |
 | `default` | no grant, no usable Google assignment time | back-port time | back-port time + default duration | default |
 
-**External grants** (`external_grants`: `user_email`, `assigned_at`, `expires_at`, `duration`) are optional reference data for deployments that know, from another system, when each license was really granted — typically when adopting licenses after an order switch, where Google's `assignTime` only shows the switch date. The portal never writes this table: a deployment-specific importer fills it (see [[Data Model]]). **Empty table (the default) = this source is skipped**, back-port behaves as before. A grant whose expiry is already passed is honoured: the license is adopted, then removed as *Expired* by the next purge.
+**External grants** (`external_grants`: `user_email`, `assigned_at`, `expires_at`, `duration`) are optional reference data for deployments that know, from another system, when each license was really granted — typically when adopting licenses after an order switch, where Google's `assignTime` only shows the switch date. The portal never writes this table: a deployment-specific importer fills it (see [[Data Model]]). **Empty table (the default) = this source is skipped**, back-port behaves as before. A grant whose expiry is already passed is honoured: the license is adopted, then removed as *Expired* by the next purge. Grants imported or corrected **after** the back-port are applied with the [re-date](#re-date-from-external-grants) (super admins).
 
 **Accepted edge case — order switch.** The switch date counts as activity: *an order switch restarts the unused counter of every license, because the last usage reported by Google does not survive the switch; without this rule, active users would be removed in bulk right after a switch.* A license that is really unused is therefore removed `unused_days` after the switch at the latest. Expiry dates are not affected by a switch.
 
@@ -188,7 +188,44 @@ Inventory: chip *Source → back-ported* (date of the back-port under the badge)
 
 **Subscriptions history.** Every Gemini Code Assist order seen on the billing account is stored (table `subscriptions`) and listed: order ID and name, state (*Active*, *Inactive*, *Cancelled* when every line item is cancelled in Google), start and end, seats, successor order (*Replaced by*). The data comes from the Procurement API listing used to detect the orders — nothing is configured per order. Once an order is ended or cancelled its pool reads 0: the history keeps the **last seat count read while the order was active** (shown as *last known* with its date), as well as the name, offer and dates Google no longer returns. An order stored once stays in the history even if it stops being detected (detection settings narrowed afterwards): it is then listed as inactive and never used for assignments.
 
-Super admins additionally get: **Force subscription refresh**, **Run now** on each job, and (fake mode only) the simulation panel.
+Super admins additionally get: **Force subscription refresh**, **Run now** on each job, **Re-date adopted licenses from external grants** (below), and (fake mode only) the simulation panel.
+
+### Re-date from external grants
+
+A back-ported license takes the dates of the user's external grant only if the grant is known at the back-port (see [Purge dates](#purge-dates)). When the grants are imported or corrected afterwards, the licenses already adopted keep the dates they were given — usually Google's assignment time. *Observability → Re-date adopted licenses from external grants* (super admins only) brings them back in line: `assigned_at`, `expires_at` and `duration` of the license become the ones of the grant. Nothing else is touched (last usage, rollover date, reservation, directory data).
+
+**Scope.** The *eligible* licenses are the active licenses **created by a back-port** (`backported_at` set) that are **not reserved by an administrator**. Licenses obtained through the portal have their own, known dates; a reservation carries an expiry chosen by an administrator, which is never shortened — both are left as they are, whatever their grant.
+
+| Count | Meaning |
+|---|---|
+| Changed | eligible, the user has a grant, and the assignment date, the expiry date or the duration of the license differs from it |
+| Unchanged | eligible, the user has a grant, and the license already carries its dates and duration (back-ported after the import, or already re-dated) |
+| Without grant | eligible, no row in `external_grants` for the user: the license keeps its dates |
+| Reserved by admin | adopted but reserved: not eligible, shown for information |
+
+```mermaid
+flowchart LR
+  D[Dry run<br/>reads only] --> R[Counts, changed licenses,<br/>14-day purge projection]
+  R -->|Apply + confirmation| A{Same number of<br/>changes as confirmed?}
+  A -->|no| X[Refused, nothing written:<br/>run the dry run again]
+  A -->|yes| W[One transaction:<br/>dates written + audit license.redate]
+  W --> D
+```
+
+**Dry run — the default.** The button, and a plain call to `POST /api/super/redate`, only read: they return the counts, the changed licenses (the first 50, the ones the next purge would remove first) and the purge projection. With an **empty `external_grants` table** (the default) the dry run says that there is nothing to re-date and offers nothing to apply.
+
+**Purge projection (14 days).** For every active license — adopted or not — the projection replays the hourly purge with **exactly its rule** (see *Unused license* and *Purge dates*), once with the dates as they are and once with the new dates, in the **worst case: nobody uses their license from now on**. The last usage is the one stored in the database (`last_usage_at`); the live value the real purge also reads from Google can only keep a license longer. Licenses reserved by admin are never counted as unused; their expiry applies.
+
+| Row | Purge runs it covers | A license due at… |
+|---|---|---|
+| *Next run* (day 0) | a purge running at the time of the dry run `T` | `T` or before — e.g. **a grant whose expiry is already passed: *Expired* on day 0 with the new dates** |
+| *Day d* (1 to 14) | the hourly runs after `T + (d − 1) × 24 h`, up to and including `T + d × 24 h` | exactly `T + d × 24 h` is in day *d*; any later, in day *d + 1* (after day 14: outside the projection) |
+
+A license is counted **once**, on the day of the first run that removes it and with the reason of that run (*Expired* when both rules are met at the same run, as the purge does): a license removed on day 0 does not appear again on the following days. The days are 24-hour windows from the dry run, not calendar days.
+
+**Apply.** A separate, confirmed step (`POST /api/super/redate/apply` with `expected` = the number of changed licenses shown by the dry run). The changes are **computed again from the current data**, under a lock of the adopted licenses, never taken from the dry run; when their number differs from `expected`, nothing is written and the dry run must be run again. One transaction; the portal database only — **no call to Google, no e-mail** — so it also works in read-only shadow mode. **Idempotent**: a second apply changes 0 license. Audit entry `license.redate` (actor: the super admin) with the counts and, for every changed license, the user and the old and new `[assigned_at, expires_at, duration]`; above 500 licenses the detail is spread over several entries (`part` / `parts`) of bounded size.
+
+The re-date removes no license itself: the next purge applies the new dates, and e-mails the users it removes as usual. Read the *Next run* row and the warning above the projection before applying.
 
 ## 5. Feedback
 
@@ -200,4 +237,4 @@ Every user can send an improvement idea, a problem or a question. It becomes a J
 |---|---|---|
 | User | anyone allowed through IAP | own license, feedback |
 | Admin | `config/roles.yaml` → `admins` — the 5–10 representatives of the business units | + admin page, observability, inventory, deviations — every business unit |
-| Super admin | `config/roles.yaml` → `super_admins` | + force refresh, run jobs, simulation (dev) |
+| Super admin | `config/roles.yaml` → `super_admins` | + force refresh, run jobs, re-date from external grants, simulation (dev) |
