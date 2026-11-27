@@ -49,6 +49,8 @@ The Cloud Run jobs read `latest` at each execution: nothing to do for them.
 
 The environment variable names (`DIRECTORY_API_KEY`, `GITLAB_TOKEN`, `SMTP_PASSWORD`) are the ones referenced by the `*_secret_env` keys of `config/settings.yaml` ([[Configuration]]).
 
+Directory behind an OAuth2 gateway (optional): create the client secret **before** setting the Terraform variable `directory_oauth_client_secret` to its name — Terraform does not create it, it grants read access to the runtime service accounts and injects it as `DIRECTORY_OAUTH_CLIENT_SECRET` ([[Enterprise Directory]]).
+
 ## 5. First run checklist
 
 - [ ] Open the portal: SSO through IAP, top bar counter shows `assigned / total`.

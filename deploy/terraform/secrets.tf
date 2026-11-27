@@ -28,3 +28,16 @@ resource "google_secret_manager_secret_iam_member" "runtime" {
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${each.value.sa}"
 }
+
+# Secrets created out-of-band and referenced by name (optional, see
+# local.existing_secret_env in run.tf): the runtime identities may read them.
+resource "google_secret_manager_secret_iam_member" "runtime_existing" {
+  for_each = {
+    for pair in setproduct(values(local.existing_secret_env), keys(local.runtime_sas)) :
+    "${pair[0]}-${pair[1]}" => { secret = pair[0], sa = local.runtime_sas[pair[1]] }
+  }
+  project   = var.project_id
+  secret_id = each.value.secret
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${each.value.sa}"
+}

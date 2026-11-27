@@ -12,6 +12,8 @@ alert_email            = "platform-team@example.com"
 # Observe only, next to another tool that stays the only writer of the licenses (default false):
 # read_only_shadow = true
 # Directory, GitLab and SMTP endpoints: config/settings.yaml (versioned).
+# Directory behind an OAuth2 gateway (optional): NAME of the existing secret holding the client secret.
+# directory_oauth_client_secret = "gcalm-directory-oauth-client-secret"
 # Keyless CI/CD from GitLab (optional): project allowed to deploy, instance URL.
 gitlab_project_path = "platform/gca-license-portal"
 gitlab_url          = "https://gitlab.example.com"

@@ -22,6 +22,17 @@ directory:
     site: site
     business_unit: businessUnit
     gps_code: gpsCode
+  # Optional — directory behind an OAuth2 gateway, role code resolved by a
+  # second call, answer cache (all off by default; see the Enterprise
+  # Directory wiki page):
+  # auth:
+  #   type: oauth2
+  #   oauth2:
+  #     token_url: ""                                    # client-credentials token endpoint (https)
+  #     client_id: ""
+  #     client_secret_env: DIRECTORY_OAUTH_CLIENT_SECRET # <- Secret Manager, Terraform directory_oauth_client_secret
+  # role_code: { path: "", key_field: "", field: "" }
+  # cache: { ttl: 0s }
 
 tracker:
   mode: gitlab                    # gitlab | jira | log
