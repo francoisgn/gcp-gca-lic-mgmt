@@ -40,7 +40,7 @@ admins: [alex.martin@example.com, sam.lee@example.com]
 
 // PolicyYAML is the policy file used by tests.
 const PolicyYAML = `
-accounts: {external_suffix: ".ext"}
+accounts: {external_suffix: ".external"}
 durations: [{code: 7d}, {code: 1M}, {code: 3M}]
 default_duration: 1M
 unused_days: 7

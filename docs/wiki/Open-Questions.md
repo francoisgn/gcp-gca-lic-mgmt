@@ -11,7 +11,7 @@ Assumptions taken in the current version — to confirm with the business / plat
 | 7 | Purge of never-used licenses | 7 days after assignment (or after a migration) | Same rule for "never used" as for "no longer used"? |
 | 10 | E-mail transport and templates | Workspace SMTP relay; **mock-up templates** | Sender address, relay settings; corporate templates (same file names and fields). |
 | 12 | Expiry reminder | None | E-mail N days before expiry? |
-| 15 | External accounts | Identified by the local part suffix `.ext` (`firstname.lastname.ext@`) | Does the directory also flag externals (field to use instead of / on top of the suffix)? |
+| 15 | External accounts | Identified by the local part suffix `.external` (`name.external@`) | Does the directory also flag externals (field to use instead of / on top of the suffix)? |
 | 16 | Directory re-check outcome | Flags only (*changed*, *no longer eligible*); admins decide | Should a *no longer eligible* license be removed automatically after N days? Notify the user? |
 | 17 | Drift reference | Site, business unit and role code compared with the values at assignment | Other fields to watch (manager, contract end date…)? |
 | 18 | Re-check of admin-approved exceptions | Same rules: an external approved by an admin shows *no longer eligible* every month | Exclude admin-approved exceptions from *no longer eligible*? |

@@ -143,7 +143,7 @@ func UnusedSince(now time.Time, days int) time.Time {
 }
 
 // where builds the SQL predicate and arguments of a filter. externalSuffix
-// is the local-part suffix identifying external accounts (".ext").
+// is the local-part suffix identifying external accounts (".external").
 func (f InventoryFilter) where(now time.Time, externalSuffix string) (string, []any) {
 	conds := []string{"ended_at IS NULL"}
 	var args []any

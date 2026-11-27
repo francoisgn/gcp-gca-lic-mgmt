@@ -36,8 +36,8 @@ The yellow **DEV** bar switches identity:
 | `jane.doe@example.com`, `paul.new@example.com` | new request (pool exhausted) |
 | `john.ko@`, `emma.norole@`, `lucas.edslow@`, `nina.slow@example.com` | directory KO, no role code, directory unavailable (process stopped), Google timeout |
 | `tom.badrole@example.com` | role code not in the allowlist → escalation |
-| `marc.dupont.ext@example.com` | external account: never auto-approved |
-| `lisa.martin.ext@example.com` | external account waiting for an admin |
+| `mark.reed.external@example.com` | external account: never auto-approved |
+| `lisa.martin.external@example.com` | external account waiting for an admin |
 
 *Observability → Simulation* (super admin, fake mode): change the pool size, simulate a subscription renewal, remove a license "in the console" to create a DB_ONLY deviation.
 

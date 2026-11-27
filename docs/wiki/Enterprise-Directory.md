@@ -10,15 +10,15 @@ Default contract (all of it configurable in `config/settings.yaml`, see below):
 GET https://directory.example.com/api/v1/accounts?email=jane.doe@example.com
 Authorization: Bearer <key from Secret Manager>
 
-200 {"email":"jane.doe@example.com","status":"OK","site":"PRS","businessUnit":"412","roleCode":"a3f09c1e"}
+200 {"email":"jane.doe@example.com","status":"OK","site":"S01","businessUnit":"412","roleCode":"a3f09c1e"}
 404 unknown account
 ```
 
 | Field | Meaning |
 |---|---|
 | `status` | `OK` / `KO` — account status |
-| `site` | attachment site (trigram) |
-| `businessUnit` | business unit (3 digits) |
+| `site` | site code (free text, e.g. `S01`) |
+| `businessUnit` | business unit code (free text, e.g. `412`) |
 | `roleCode` | role code (8 hexadecimal characters) — drives the auto-approval |
 
 ## Plugging the real directory (no code change)
@@ -130,13 +130,13 @@ printf '%s' "$CLIENT_SECRET" | gcloud secrets create gcalm-directory-oauth-clien
 |---|---|---|
 | 200 + eligible (`policy.eligibility`) | ✅ OK | site, BU, masked role code, then submission |
 | 200 + status KO / no role code / bad format / role code not in the allowlist table | 🔴 functional KO | reason + *Withdraw* / *Escalate* |
-| external account (`*.ext@`), whatever the answer | 🔴 functional KO | *External accounts are never approved automatically* + *Escalate* |
+| external account (`*.external@`), whatever the answer | 🔴 functional KO | *External accounts are never approved automatically* + *Escalate* |
 | 404 (or empty `exists_field`) | 🔴 functional KO | "account not found" |
 | timeout (5 s), 5xx, 429, network, 401, token endpoint or role code call failure | 🟠 technical KO → **process stopped** | *"Enterprise directory unavailable — try again in a few minutes"*; nothing buffered |
 
 ## Simulator
 
-`DIRECTORY_MODE=simulated` (in-process) or the `cmd/edsim` HTTP server (docker compose). Deterministic per e-mail (site trigram, 3-digit BU, 8-hex role code). Markers in the local part (tokens separated by `.`, `+`, `-`, `_`) trigger edge cases:
+`DIRECTORY_MODE=simulated` (in-process) or the `cmd/edsim` HTTP server (docker compose). Deterministic per e-mail (placeholder site `S01`…`S12`, 3-digit business unit, 8-hex role code). Markers in the local part (tokens separated by `.`, `+`, `-`, `_`) trigger edge cases:
 
 | Marker | Example | Effect |
 |---|---|---|

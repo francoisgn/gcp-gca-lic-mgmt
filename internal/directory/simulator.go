@@ -37,8 +37,8 @@ var SimulatorRoleCodes = []string{
 	"1a9e4d6b", "2c7f8e31", "3e5b2a9c", "4d8c1f70", "5b2e7d4a", "6f1a3c85",
 }
 
-// sites are random-looking trigrams used as attachment sites.
-var sites = []string{"PRS", "LYN", "CRG", "BGY", "MUN", "DTW", "SHG", "BLR", "PRG", "CAI", "MXC", "SPL"}
+// sites are placeholder site codes: they map to no real location.
+var sites = []string{"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12"}
 
 // Lookup implements Client.
 func (s *Simulator) Lookup(ctx context.Context, email string) (Account, error) {

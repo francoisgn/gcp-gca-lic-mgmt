@@ -399,7 +399,7 @@ func TestAdminReservationDirectoryRecheck(t *testing.T) {
 	}
 	// An external account is never eligible: flagged when it is a standard
 	// admin-approved license, not when it is a reservation.
-	const reserved, flagged = "rita.reserved.ext@example.com", "anna.flagged@example.com"
+	const reserved, flagged = "rita.reserved.external@example.com", "anna.flagged@example.com"
 	res, err := e.Svc.AdminAssign(ctx, adminA, reserved, "3M")
 	if err != nil {
 		t.Fatal(err)

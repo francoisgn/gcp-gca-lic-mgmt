@@ -19,7 +19,7 @@ func TestSimulatorIsDeterministic(t *testing.T) {
 	if a != b {
 		t.Fatalf("not deterministic: %+v vs %+v", a, b)
 	}
-	if a.Status != "OK" || !regexp.MustCompile(`^[A-Z]{3}$`).MatchString(a.Site) ||
+	if a.Status != "OK" || !regexp.MustCompile(`^S(0[1-9]|1[0-2])$`).MatchString(a.Site) ||
 		!regexp.MustCompile(`^\d{3}$`).MatchString(a.BusinessUnit) || !regexp.MustCompile(`^[0-9a-f]{8}$`).MatchString(a.RoleCode) {
 		t.Fatalf("unexpected account %+v", a)
 	}
@@ -81,7 +81,7 @@ func TestHTTPClientMapping(t *testing.T) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		_, _ = w.Write([]byte(`{"state":"OK","org":{"site":"PRS","bu":412,"role":"a3f09c1e"}}`))
+		_, _ = w.Write([]byte(`{"state":"OK","org":{"site":"S01","bu":412,"role":"a3f09c1e"}}`))
 	}))
 	defer srv.Close()
 	c := NewHTTPClient(HTTPOptions{BaseURL: srv.URL, Path: "/people/{email}", AuthType: "header", AuthHeader: "X-API-Key", APIKey: "k",
@@ -90,7 +90,7 @@ func TestHTTPClientMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Status != "OK" || a.Site != "PRS" || a.BusinessUnit != "412" || a.RoleCode != "a3f09c1e" {
+	if a.Status != "OK" || a.Site != "S01" || a.BusinessUnit != "412" || a.RoleCode != "a3f09c1e" {
 		t.Fatalf("mapped account = %+v", a)
 	}
 }

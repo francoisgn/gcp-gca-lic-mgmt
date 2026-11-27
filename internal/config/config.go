@@ -232,7 +232,7 @@ func Load() (*Config, error) {
 		JobsAudience:       env("JOBS_AUDIENCE", ""),
 	}
 
-	tz, err := time.LoadLocation(env("TIMEZONE", "Europe/Paris"))
+	tz, err := time.LoadLocation(env("TIMEZONE", "UTC"))
 	if err != nil {
 		return nil, fmt.Errorf("TIMEZONE: %w", err)
 	}

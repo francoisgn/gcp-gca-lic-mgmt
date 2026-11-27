@@ -4,7 +4,7 @@ variable "project_id" {
 }
 
 variable "region" {
-  description = "Region of Cloud Run, Cloud SQL and Cloud Scheduler."
+  description = "Region of Cloud Run, Cloud SQL and Cloud Scheduler (the default is only an example)."
   type        = string
   default     = "europe-west1"
 }
@@ -64,9 +64,9 @@ variable "db_tier" {
 }
 
 variable "time_zone" {
-  description = "Time zone of the KPIs and of the scheduler."
+  description = "Time zone (IANA name) of the KPIs and of the scheduler."
   type        = string
-  default     = "Europe/Paris"
+  default     = "UTC"
 }
 
 variable "alert_email" {

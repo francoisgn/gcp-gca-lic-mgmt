@@ -63,8 +63,8 @@ var devUsers = []DevUser{
 	{"john.ko@example.com", "User — directory KO (account)"},
 	{"emma.norole@example.com", "User — directory KO (no role code)"},
 	{"tom.badrole@example.com", "User — role code not authorized"},
-	{"marc.dupont.ext@example.com", "External — never auto-approved"},
-	{"lisa.martin.ext@example.com", "External — pending admin validation"},
+	{"mark.reed.external@example.com", "External — never auto-approved"},
+	{"lisa.martin.external@example.com", "External — pending admin validation"},
 	{"lucas.edslow@example.com", "User — directory unavailable (timeout)"},
 	{"nina.slow@example.com", "User — Google license timeout (1st try)"},
 }

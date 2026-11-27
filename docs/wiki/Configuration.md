@@ -71,7 +71,8 @@ Renaming a variable = change `secret_env` in the YAML **and** the `secret_env` m
 
 ```yaml
 accounts:
-  external_suffix: ".ext"         # firstname.lastname.ext@domain = external: never auto-approved
+  external_suffix: ".external"    # end of the e-mail local part of external accounts (name.external@domain):
+                                  # never auto-approved. Use your own convention; "" = no external accounts
 
 eligibility:
   account_statuses: ["OK"]
@@ -122,7 +123,7 @@ The shipped `config/policy.yaml` therefore contains empty values for the organiz
 | `ROLES_FILE` / `POLICY_FILE` | `config/…` | |
 | `PORT` | `8080` | |
 | `BASE_URL` | `http://localhost:8080` | portal URL used in e-mails |
-| `TIMEZONE` | `Europe/Paris` | dates, per-day KPIs, anniversary of the directory re-check |
+| `TIMEZONE` | `UTC` | dates, per-day KPIs, anniversary of the directory re-check |
 | `DATABASE_URL` | local | PostgreSQL DSN (Cloud Run: unix socket `/cloudsql/...`) — **secret** |
 | `AUTH_MODE` | `dev` | `iap` in production |
 | `IAP_AUDIENCE` | | `/projects/NUMBER/locations/REGION/services/gcalm-web` |

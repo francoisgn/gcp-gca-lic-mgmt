@@ -53,11 +53,12 @@ type Eligibility struct {
 	roleRe *regexp.Regexp
 }
 
-// Accounts describes the e-mail conventions of the organization.
+// Accounts tells internal accounts from external ones.
 type Accounts struct {
 	// ExternalSuffix identifies external accounts by the end of the local part
-	// of the e-mail: firstname.lastname.ext@example.com. External accounts are
-	// never approved automatically (an administrator can still approve them).
+	// of the e-mail (with ".external": name.external@example.com); empty = no
+	// account is external. External accounts are never approved automatically
+	// (an administrator can still approve them).
 	ExternalSuffix string `yaml:"external_suffix"`
 }
 

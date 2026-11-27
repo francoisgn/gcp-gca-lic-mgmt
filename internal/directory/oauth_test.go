@@ -100,13 +100,13 @@ func (g *gateway) person(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(email, "down"):
 		http.Error(w, "backend down", http.StatusBadGateway)
 	case strings.HasPrefix(email, "nokey"):
-		_, _ = w.Write([]byte(`{"items":[{"id":"7","state":"active","site":"PRS","unit":"412"}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"7","state":"active","site":"S01","unit":"412"}]}`))
 	case strings.HasPrefix(email, "left"):
-		_, _ = w.Write([]byte(`{"items":[{"id":"8","state":"Terminated","site":"PRS","unit":"412","position":{"id":"P 1/2"}}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"8","state":"Terminated","site":"S01","unit":"412","position":{"id":"P 1/2"}}]}`))
 	case strings.HasPrefix(email, "orphan"):
-		_, _ = w.Write([]byte(`{"items":[{"id":"9","state":"active","site":"PRS","unit":"412","position":{"id":"missing"}}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"9","state":"active","site":"S01","unit":"412","position":{"id":"missing"}}]}`))
 	default:
-		_, _ = w.Write([]byte(`{"items":[{"id":"1","state":"Active","site":"PRS","unit":"412","position":{"id":"P 1/2"}}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"1","state":"Active","site":"S01","unit":"412","position":{"id":"P 1/2"}}]}`))
 	}
 }
 
@@ -161,7 +161,7 @@ func TestOAuth2TwoStepLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Account{Email: "jane.doe+test@example.com", Status: "OK", Site: "PRS", BusinessUnit: "412", RoleCode: "a3f09c1e"}
+	want := Account{Email: "jane.doe+test@example.com", Status: "OK", Site: "S01", BusinessUnit: "412", RoleCode: "a3f09c1e"}
 	if a != want {
 		t.Fatalf("account = %+v, want %+v", a, want)
 	}
@@ -449,7 +449,7 @@ func TestOAuth2StaticTokenFallback(t *testing.T) {
 			http.Error(w, "denied", http.StatusUnauthorized)
 			return
 		}
-		_, _ = w.Write([]byte(`{"status":"OK","site":"PRS","businessUnit":"412","roleCode":"a3f09c1e"}`))
+		_, _ = w.Write([]byte(`{"status":"OK","site":"S01","businessUnit":"412","roleCode":"a3f09c1e"}`))
 	}))
 	defer srv.Close()
 	ctx := context.Background()

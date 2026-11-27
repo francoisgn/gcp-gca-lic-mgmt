@@ -78,13 +78,13 @@ func TestEligibility(t *testing.T) {
 }
 
 func TestExternalAccountsAndNotifications(t *testing.T) {
-	p, err := Parse([]byte("accounts: {external_suffix: \".ext\"}\nnotifications: {buffered: false}"))
+	p, err := Parse([]byte("accounts: {external_suffix: \".external\"}\nnotifications: {buffered: false}"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for email, want := range map[string]bool{
-		"jane.doe.ext@example.com": true, "Jane.Doe.EXT@example.com": true,
-		"jane.doe@example.com": false, "jane.extern@example.com": false, "ext@example.com": false,
+		"jane.doe.external@example.com": true, "Jane.Doe.EXTERNAL@example.com": true,
+		"jane.doe@example.com": false, "jane.extern@example.com": false, "external@example.com": false,
 	} {
 		if p.IsExternal(email) != want {
 			t.Errorf("IsExternal(%s) != %v", email, want)

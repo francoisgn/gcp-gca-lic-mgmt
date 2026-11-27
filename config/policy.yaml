@@ -18,11 +18,14 @@ unused_days: 7
 # attempts the entry is abandoned and flagged to administrators.
 buffer_max_attempts: 30
 
-# E-mail conventions: firstname.lastname@domain for employees,
-# firstname.lastname.ext@domain for external people. External accounts are
-# NEVER approved automatically (escalation to an administrator is possible).
+# External accounts (contractors, partners…) are recognised by the end of the
+# local part of their e-mail address: with the suffix below,
+# name.external@domain is external and name@domain is internal. Set it to the
+# convention of your organization; an empty suffix disables the distinction
+# (every account is then internal). External accounts are NEVER approved
+# automatically (escalation to an administrator is possible).
 accounts:
-  external_suffix: ".ext"
+  external_suffix: ".external"
 
 # Automatic approval rules applied to the enterprise directory answer.
 # The role codes authorized for automatic approval are managed by the
@@ -40,7 +43,7 @@ directory_recheck:
   concurrency: 4
 
 # E-mail notifications (true = sent). Templates: internal/mail/templates
-# (mock-ups until the corporate wording is available).
+# (generic wording: adapt it to your organization).
 notifications:
   request_escalated: true        # user: request under administrator review
   admin_new_escalation: true     # administrators: a new escalation to review

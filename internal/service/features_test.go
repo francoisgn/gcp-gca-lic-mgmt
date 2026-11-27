@@ -35,15 +35,15 @@ func events(list []store.Notification) []string {
 	return out
 }
 
-// External accounts (firstname.lastname.ext@) are never approved
+// External accounts (name.external@) are never approved
 // automatically, but an administrator can approve them.
 func TestExternalAccounts(t *testing.T) {
 	e := testenv.New(t, 3)
-	dir, res := e.Request(t, "anna.dupont.ext@example.com")
+	dir, res := e.Request(t, "anna.reed.external@example.com")
 	if res != nil || dir.Outcome != domain.DirFunctionalKO || dir.Reason != service.ExternalReason {
 		t.Fatalf("external: outcome=%s reason=%q", dir.Outcome, dir.Reason)
 	}
-	if _, err := e.Svc.Escalate(ctx, e.User("anna.dupont.ext@example.com"), dir.RequestID,
+	if _, err := e.Svc.Escalate(ctx, e.User("anna.reed.external@example.com"), dir.RequestID,
 		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,8 +283,8 @@ func TestConsumption(t *testing.T) {
 		_, res := e.Request(t, fmt.Sprintf("dev%d.user@example.com", i))
 		mustOutcome(t, res, service.OutcomeAssigned)
 	}
-	dir, _ := e.Request(t, "anna.dupont.ext@example.com")
-	if _, err := e.Svc.Escalate(ctx, e.User("anna.dupont.ext@example.com"), dir.RequestID,
+	dir, _ := e.Request(t, "anna.reed.external@example.com")
+	if _, err := e.Svc.Escalate(ctx, e.User("anna.reed.external@example.com"), dir.RequestID,
 		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestConsumption(t *testing.T) {
 	// Pages: most recent first, no overlap, nothing lost.
 	seen := map[string]bool{}
 	for offset := 0; offset < 7; offset += 3 {
-		rows, total, err := e.DB.Inventory(ctx, store.InventoryFilter{}, ".ext", e.Clock.Now(), 3, offset)
+		rows, total, err := e.DB.Inventory(ctx, store.InventoryFilter{}, ".external", e.Clock.Now(), 3, offset)
 		if err != nil || total != 7 {
 			t.Fatalf("offset %d: total=%d %v", offset, total, err)
 		}
@@ -361,7 +361,7 @@ func TestBackport(t *testing.T) {
 	e := testenv.New(t, 10)
 	now := e.Clock.Now()
 	old, used := now.AddDate(0, -2, 0), now.AddDate(0, 0, -3)
-	for _, u := range []string{"kim.legacy@example.com", "ann.legacy.ext@example.com", "bob.ghost@example.com",
+	for _, u := range []string{"kim.legacy@example.com", "ann.legacy.external@example.com", "bob.ghost@example.com",
 		"eva.edslow@example.com", "tom.badrole@example.com"} {
 		if err := e.Fake.Seed(u, old, &used); err != nil {
 			t.Fatal(err)
@@ -415,7 +415,7 @@ func TestBackport(t *testing.T) {
 	if err != nil || res.Backported != 0 || res.Flagged != 3 || res.Pending != 1 || res.Remaining != 1 {
 		t.Fatalf("backport all: %+v %v", res, err)
 	}
-	for _, u := range []string{"ann.legacy.ext@example.com", "bob.ghost@example.com", "tom.badrole@example.com"} {
+	for _, u := range []string{"ann.legacy.external@example.com", "bob.ghost@example.com", "tom.badrole@example.com"} {
 		if a, err := e.DB.ActiveAssignment(ctx, u); err != nil || a.IneligibleReason == nil || a.BackportedAt == nil {
 			t.Errorf("%s: %+v %v", u, a, err)
 		}
@@ -647,7 +647,7 @@ func TestUnusedFilterFollowsPurgeRule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		emails, err := e.DB.InventoryEmails(ctx, f, ".ext", e.Clock.Now())
+		emails, err := e.DB.InventoryEmails(ctx, f, ".external", e.Clock.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

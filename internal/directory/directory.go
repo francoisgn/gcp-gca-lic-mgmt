@@ -6,7 +6,7 @@
 //
 //	GET {base}/v1/accounts?email=jane.doe@example.com
 //	Authorization: Bearer {api key}
-//	200 {"email":"jane.doe@example.com","status":"OK","site":"PRS","businessUnit":"412","roleCode":"a3f09c1e"}
+//	200 {"email":"jane.doe@example.com","status":"OK","site":"S01","businessUnit":"412","roleCode":"a3f09c1e"}
 //	404 unknown account
 //
 // The same client optionally authenticates with an OAuth2 client-credentials
@@ -34,8 +34,8 @@ import (
 type Account struct {
 	Email        string `json:"email"`
 	Status       string `json:"status"`       // OK | KO
-	Site         string `json:"site"`         // attachment site trigram
-	BusinessUnit string `json:"businessUnit"` // 3 digits
+	Site         string `json:"site"`         // site code (free text)
+	BusinessUnit string `json:"businessUnit"` // business unit code (free text)
 	RoleCode     string `json:"roleCode"`     // 8 hexadecimal characters
 }
 

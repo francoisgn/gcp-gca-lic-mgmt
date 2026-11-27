@@ -150,7 +150,7 @@ type LicenseMix struct {
 }
 
 // LicenseMixStats returns the license mix. externalSuffix is the local-part
-// suffix of external accounts (".ext").
+// suffix of external accounts (".external").
 func (q Q) LicenseMixStats(ctx context.Context, externalSuffix string) (LicenseMix, error) {
 	var m LicenseMix
 	err := q.db.QueryRow(ctx, `SELECT count(*),
