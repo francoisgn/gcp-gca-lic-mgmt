@@ -59,7 +59,7 @@ type DirectoryOutcome string
 
 const (
 	DirOK           DirectoryOutcome = "OK"
-	DirFunctionalKO DirectoryOutcome = "FUNCTIONAL_KO" // account KO / GPS code not eligible
+	DirFunctionalKO DirectoryOutcome = "FUNCTIONAL_KO" // account KO / role code not eligible
 	DirTechnicalKO  DirectoryOutcome = "TECHNICAL_KO"  // timeout, 5xx, network
 )
 

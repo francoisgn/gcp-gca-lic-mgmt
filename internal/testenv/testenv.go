@@ -90,7 +90,7 @@ func New(t *testing.T, seats int, opts ...Option) *Env {
 		t.Fatalf("migrate: %v", err)
 	}
 	if _, err := db.Pool.Exec(ctx, `TRUNCATE subscriptions, license_requests, license_assignments, queue_entries,
-		buffer_entries, deviations, api_calls, daily_stats, feedback, audit_log, job_runs, allowed_gps_codes,
+		buffer_entries, deviations, api_calls, daily_stats, feedback, audit_log, job_runs, allowed_role_codes,
 		notifications, external_grants RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
@@ -141,9 +141,9 @@ func New(t *testing.T, seats int, opts ...Option) *Env {
 	if _, err := svc.RefreshSubscriptions(ctx); err != nil {
 		t.Fatalf("initial refresh: %v", err)
 	}
-	// Every GPS code of the simulator is authorized unless a test removes it.
-	if _, err := db.AddGPSCodes(ctx, directory.SimulatorGPSCodes, "test", "super.admin@example.com"); err != nil {
-		t.Fatalf("gps allowlist: %v", err)
+	// Every role code of the simulator is authorized unless a test removes it.
+	if _, err := db.AddRoleCodes(ctx, directory.SimulatorRoleCodes, "test", "super.admin@example.com"); err != nil {
+		t.Fatalf("role-code allowlist: %v", err)
 	}
 	return &Env{Cfg: cfg, DB: db, Svc: svc, Fake: fake, Creds: creds, Mails: mails, Clock: clock, Roles: rl, Policy: pol, deps: deps}
 }

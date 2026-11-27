@@ -336,7 +336,7 @@
   // ---------------------------------------------------------------------------
   // Inventory: filter chips, selection, removal
   // ---------------------------------------------------------------------------
-  const emptyFilter = () => ({ search: '', sites: [], businessUnits: [], gpsCodes: [], sources: [], unusedDaysMin: 0, expiresInDays: 0, accountType: '', directoryCheck: [], adminReserved: false });
+  const emptyFilter = () => ({ search: '', sites: [], businessUnits: [], roleCodes: [], sources: [], unusedDaysMin: 0, expiresInDays: 0, accountType: '', directoryCheck: [], adminReserved: false });
   // offset: first row of the current page (pages of `limit` rows, served by the API).
   const inv = { filter: emptyFilter(), offset: 0, limit: 200, rows: [], total: 0, selected: new Set(), facetsBuilt: false };
 
@@ -351,7 +351,7 @@
   function dirBadge(r) {
     if (r.ineligibleReason) return el('span', { class: 'badge badge--ko', title: r.ineligibleReason }, 'not eligible');
     if ((r.driftFields || []).length) {
-      return el('span', { class: 'badge badge--warn', title: `Changed since assignment: ${r.driftFields.join(', ')} (now ${r.dirCurrentSite || '—'} / ${r.dirCurrentBusinessUnit || '—'} / ${r.dirCurrentGpsCode || '—'})` }, 'changed');
+      return el('span', { class: 'badge badge--warn', title: `Changed since assignment: ${r.driftFields.join(', ')} (now ${r.dirCurrentSite || '—'} / ${r.dirCurrentBusinessUnit || '—'} / ${r.dirCurrentRoleCode || '—'})` }, 'changed');
     }
     if (r.dirCheckResult === 'ERROR') return el('span', { class: 'badge badge--warn', title: r.dirCheckError || '' }, 'check failed');
     if (!r.dirCheckedAt) return el('span', { class: 'badge badge--plain' }, 'not checked');
@@ -391,7 +391,7 @@
       chipGroup('Reservation', [true], 'adminReserved', { single: true, render: () => 'Reserved by admin' }),
       chipGroup('Unused for', [page.unusedDays || 7, 14, 30], 'unusedDaysMin', { single: true, render: (v) => `≥ ${v} days` }),
       chipGroup('Expires within', [7, 30], 'expiresInDays', { single: true, render: (v) => `${v} days` }),
-      el('div', { class: 'filter-group', role: 'group', 'aria-label': 'GPS code', id: 'inv-gps', hidden: true }),
+      el('div', { class: 'filter-group', role: 'group', 'aria-label': 'Role code', id: 'inv-role', hidden: true }),
     );
     inv.facetsBuilt = true;
   }
@@ -404,12 +404,12 @@
       chip.setAttribute('aria-pressed', String(on));
     });
     document.getElementById('inv-search').value = inv.filter.search;
-    const gps = document.getElementById('inv-gps');
-    if (!gps) return;
-    gps.hidden = !inv.filter.gpsCodes.length;
-    gps.replaceChildren(el('span', { class: 'filter-group__label' }, 'GPS code'), ...inv.filter.gpsCodes.map((code) =>
+    const roleFilter = document.getElementById('inv-role');
+    if (!roleFilter) return;
+    roleFilter.hidden = !inv.filter.roleCodes.length;
+    roleFilter.replaceChildren(el('span', { class: 'filter-group__label' }, 'Role code'), ...inv.filter.roleCodes.map((code) =>
       el('button', { class: 'chip chip--sm mono', type: 'button', 'aria-pressed': 'true', title: 'Remove this filter',
-        onclick: () => { inv.filter.gpsCodes = inv.filter.gpsCodes.filter((c) => c !== code); syncFilterUI(); refilter(); } }, `${code} ✕`)));
+        onclick: () => { inv.filter.roleCodes = inv.filter.roleCodes.filter((c) => c !== code); syncFilterUI(); refilter(); } }, `${code} ✕`)));
   }
 
   /** New filter: back to the first page. */
@@ -419,10 +419,10 @@
     loadInventory();
   }
 
-  /** Opens the inventory on one business unit or GPS code (consumption table). */
+  /** Opens the inventory on one business unit or role code (consumption table). */
   function showInInventory(by, key) {
     inv.filter = emptyFilter();
-    if (by === 'gps') inv.filter.gpsCodes = [key]; else inv.filter.businessUnits = [key];
+    if (by === 'role_code') inv.filter.roleCodes = [key]; else inv.filter.businessUnits = [key];
     syncFilterUI();
     refilter();
     document.getElementById('inventory').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -452,7 +452,7 @@
           el('td', {}, cb),
           el('td', {}, r.userEmail, r.external ? el('span', { class: 'sub' }, el('span', { class: 'badge badge--accent' }, 'external')) : null),
           el('td', {}, r.site || '—'),
-          el('td', {}, r.businessUnit || '—', r.gpsCode ? el('span', { class: 'sub mono' }, r.gpsCode) : null),
+          el('td', {}, r.businessUnit || '—', r.roleCode ? el('span', { class: 'sub mono' }, r.roleCode) : null),
           el('td', {}, el('span', { class: `badge ${r.source === 'AUTO' ? 'badge--ok' : r.source === 'ADMIN' ? 'badge--info' : 'badge--accent'}` }, sourceLabel(r.source)),
             r.assignedBy ? el('span', { class: 'sub', title: r.assignedBy, 'data-assigned-by': r.assignedBy }, `by ${displayName(r.assignedBy)}`) : null,
             r.backportedAt ? el('span', { class: 'sub' }, `on ${date(r.backportedAt)}`) : null,
@@ -532,7 +532,7 @@
   }));
 
   document.getElementById('inv-ack').addEventListener('click', async (e) => {
-    const { ok } = await confirm({ title: `Accept the directory changes of ${inv.selected.size} license(s)?`, text: 'The current site, business unit and GPS code become the reference. "No longer eligible" flags are kept until the cause is fixed.', confirmLabel: 'Accept' });
+    const { ok } = await confirm({ title: `Accept the directory changes of ${inv.selected.size} license(s)?`, text: 'The current site, business unit and role code become the reference. "No longer eligible" flags are kept until the cause is fixed.', confirmLabel: 'Accept' });
     if (!ok) return;
     await busy(e.currentTarget, async () => {
       try {
@@ -664,14 +664,14 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Consumption by business unit / GPS code (display only, no quota)
+  // Consumption by business unit / role code (display only, no quota)
   // ---------------------------------------------------------------------------
   let consBy = 'bu';
   const int = new Intl.NumberFormat('en-GB');
 
   async function loadConsumption() {
     const v = await api('GET', `/api/obs/consumption?by=${consBy}`);
-    document.getElementById('cons-key').textContent = consBy === 'gps' ? 'GPS code' : 'Business unit';
+    document.getElementById('cons-key').textContent = consBy === 'role_code' ? 'Role code' : 'Business unit';
     document.getElementById('cons-unused').textContent = `Unused ≥ ${v.unusedDays} d`;
     const body = document.getElementById('cons-body');
     if (!v.rows.length) {
@@ -682,9 +682,9 @@
       const pct = v.total ? (100 * r.licenses) / v.total : 0;
       let key = r.key;
       if (r.key == null) key = el('span', { class: 'text-muted' }, 'Unknown (no directory data)');
-      else if (consBy === 'gps') {
+      else if (consBy === 'role_code') {
         key = el('span', { class: 'mono' }, r.key, r.allowlisted ? null
-          : el('span', { class: 'badge badge--warn cons__flag', title: 'Not in the GPS codes allowlist: licenses approved by an administrator' }, 'not allowlisted'));
+          : el('span', { class: 'badge badge--warn cons__flag', title: 'Not in the role-code allowlist: licenses approved by an administrator' }, 'not allowlisted'));
       }
       const tr = el('tr', {},
         el('td', {}, key),

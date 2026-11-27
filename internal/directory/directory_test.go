@@ -20,7 +20,7 @@ func TestSimulatorIsDeterministic(t *testing.T) {
 		t.Fatalf("not deterministic: %+v vs %+v", a, b)
 	}
 	if a.Status != "OK" || !regexp.MustCompile(`^[A-Z]{3}$`).MatchString(a.Site) ||
-		!regexp.MustCompile(`^\d{3}$`).MatchString(a.BusinessUnit) || !regexp.MustCompile(`^[0-9a-f]{8}$`).MatchString(a.GPSCode) {
+		!regexp.MustCompile(`^\d{3}$`).MatchString(a.BusinessUnit) || !regexp.MustCompile(`^[0-9a-f]{8}$`).MatchString(a.RoleCode) {
 		t.Fatalf("unexpected account %+v", a)
 	}
 }
@@ -34,8 +34,8 @@ func TestSimulatorMarkers(t *testing.T) {
 	if a, _ := s.Lookup(ctx, "kowalski@example.com"); a.Status != "OK" {
 		t.Error("'ko' inside a name must not trigger the marker")
 	}
-	if a, _ := s.Lookup(ctx, "emma.nogps@example.com"); a.GPSCode != "" {
-		t.Error("nogps marker")
+	if a, _ := s.Lookup(ctx, "emma.norole@example.com"); a.RoleCode != "" {
+		t.Error("norole marker")
 	}
 	if _, err := s.Lookup(ctx, "max.ghost@example.com"); !IsNotFound(err) {
 		t.Error("ghost marker")
@@ -81,16 +81,16 @@ func TestHTTPClientMapping(t *testing.T) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		_, _ = w.Write([]byte(`{"state":"OK","org":{"site":"PRS","bu":412,"gps":"a3f09c1e"}}`))
+		_, _ = w.Write([]byte(`{"state":"OK","org":{"site":"PRS","bu":412,"role":"a3f09c1e"}}`))
 	}))
 	defer srv.Close()
 	c := NewHTTPClient(HTTPOptions{BaseURL: srv.URL, Path: "/people/{email}", AuthType: "header", AuthHeader: "X-API-Key", APIKey: "k",
-		Fields: Fields{Status: "state", Site: "org.site", BusinessUnit: "org.bu", GPSCode: "org.gps"}})
+		Fields: Fields{Status: "state", Site: "org.site", BusinessUnit: "org.bu", RoleCode: "org.role"}})
 	a, err := c.Lookup(context.Background(), "jane.doe@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Status != "OK" || a.Site != "PRS" || a.BusinessUnit != "412" || a.GPSCode != "a3f09c1e" {
+	if a.Status != "OK" || a.Site != "PRS" || a.BusinessUnit != "412" || a.RoleCode != "a3f09c1e" {
 		t.Fatalf("mapped account = %+v", a)
 	}
 }

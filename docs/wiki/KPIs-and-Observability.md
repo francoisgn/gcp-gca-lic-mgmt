@@ -16,12 +16,12 @@ Page *Observability* (admins). Data from `/api/obs/*`, charts with Chart.js. Eve
 | Buffer depth per day | pending buffer entries at the end of each day |
 | **Deviations per day** | open deviations at the end of each day, stacked **Google only** (in Google, unknown to the portal) / **Portal only** (in the portal, absent from Google), and a line of **licenses back-ported** that day. Back to 0 only when every deviation is resolved: *Remove from Google* / *Back-port* (GOOGLE_ONLY), *Close record* / *Re-assign* (DB_ONLY), or self-healed. During the parallel run with the previous tool, *Google only* = licenses still managed outside the portal. |
 | **External licenses** | active licenses held by external accounts (`*.ext@`): count and **ratio of active licenses (%)** |
-| Directory data changed | active licenses whose site / BU / GPS code changed since assignment (monthly re-check) |
+| Directory data changed | active licenses whose site / BU / role code changed since assignment (monthly re-check) |
 | No longer eligible | active licenses that would not be auto-approved today |
 | Re-check failed | last re-check in error (+ number never checked yet) |
 | **Reserved by admin** | active licenses reserved by an administrator (*Assign / reserve*, transfer target): count and share of active licenses. They are kept when unused and not flagged by the re-check |
-| **Consumption** | active licenses per **business unit** or per **GPS code**: count, share of active licenses, unused for ≥ `unused_days` (same rule as the purge and the inventory filter, on the database dates; licenses reserved by admin are never unused), external accounts; GPS codes outside the allowlist are flagged (admin-approved licenses). Display only, no quota. A line opens the inventory filtered on it (same counts). |
-| Inventory | active licenses by pages of 200 (most recent first, *Previous / Next*), source with **by <admin>** for the licenses provided by an administrator and the badge **Reserved by admin**, e-mail search, filter chips (incl. account type, directory check and *Reserved by admin*), GPS code filter (from *Consumption*), selection and removal (see [[Functional Specification]]) |
+| **Consumption** | active licenses per **business unit** or per **role code**: count, share of active licenses, unused for ≥ `unused_days` (same rule as the purge and the inventory filter, on the database dates; licenses reserved by admin are never unused), external accounts; role codes outside the allowlist are flagged (admin-approved licenses). Display only, no quota. A line opens the inventory filtered on it (same counts). |
+| Inventory | active licenses by pages of 200 (most recent first, *Previous / Next*), source with **by <admin>** for the licenses provided by an administrator and the badge **Reserved by admin**, e-mail search, filter chips (incl. account type, directory check and *Reserved by admin*), role-code filter (from *Consumption*), selection and removal (see [[Functional Specification]]) |
 
 Period selector: 14 / 30 / 90 days.
 

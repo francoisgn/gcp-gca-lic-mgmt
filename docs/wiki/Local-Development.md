@@ -20,7 +20,7 @@ Run one scheduled job once, like a Cloud Run job: `go run ./cmd/gcalm job purge`
 
 ## Demo data and identities
 
-`DEMO_SEED=true` fills an **empty** database with 30 days of activity: 11 active licenses (one external) + one console-only license (pool of 12 → exhausted), 26 past licenses, 3 users waiting, escalations (one external), a user rejected twice, a buffered request, a DB-only deviation, the GPS codes allowlist, directory re-check flags (changed / not eligible / error), an e-mail journal, 10 days of technical metrics.
+`DEMO_SEED=true` fills an **empty** database with 30 days of activity: 11 active licenses (one external) + one console-only license (pool of 12 → exhausted), 26 past licenses, 3 users waiting, escalations (one external), a user rejected twice, a buffered request, a DB-only deviation, the role-code allowlist, directory re-check flags (changed / not eligible / error), an e-mail journal, 10 days of technical metrics.
 
 The yellow **DEV** bar switches identity:
 
@@ -34,8 +34,8 @@ The yellow **DEV** bar switches identity:
 | `liam.ko@example.com` | rejected twice (case 0.2) |
 | `sofia.slow@example.com` | buffer (Google timeout on the license) |
 | `jane.doe@example.com`, `paul.new@example.com` | new request (pool exhausted) |
-| `john.ko@`, `emma.nogps@`, `lucas.edslow@`, `nina.slow@example.com` | directory KO, no GPS, directory unavailable (process stopped), Google timeout |
-| `tom.badgps@example.com` | GPS code not in the allowlist → escalation |
+| `john.ko@`, `emma.norole@`, `lucas.edslow@`, `nina.slow@example.com` | directory KO, no role code, directory unavailable (process stopped), Google timeout |
+| `tom.badrole@example.com` | role code not in the allowlist → escalation |
 | `marc.dupont.ext@example.com` | external account: never auto-approved |
 | `lisa.martin.ext@example.com` | external account waiting for an admin |
 

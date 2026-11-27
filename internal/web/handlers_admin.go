@@ -366,9 +366,9 @@ func (s *Server) apiSimRemove(w http.ResponseWriter, r *http.Request, id auth.Id
 	return nil
 }
 
-// --- GPS allowlist and directory re-check ------------------------------------------
+// --- Role-code allowlist and directory re-check ------------------------------------------
 
-func (s *Server) apiAddGPS(w http.ResponseWriter, r *http.Request, id auth.Identity) error {
+func (s *Server) apiAddRoleCode(w http.ResponseWriter, r *http.Request, id auth.Identity) error {
 	var in struct {
 		Codes       string `json:"codes"`
 		Description string `json:"description"`
@@ -376,7 +376,7 @@ func (s *Server) apiAddGPS(w http.ResponseWriter, r *http.Request, id auth.Ident
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	n, err := s.svc.AddGPSCodes(r.Context(), id.Email, in.Codes, in.Description)
+	n, err := s.svc.AddRoleCodes(r.Context(), id.Email, in.Codes, in.Description)
 	if err != nil {
 		return err
 	}
@@ -384,8 +384,8 @@ func (s *Server) apiAddGPS(w http.ResponseWriter, r *http.Request, id auth.Ident
 	return nil
 }
 
-func (s *Server) apiRemoveGPS(w http.ResponseWriter, r *http.Request, id auth.Identity) error {
-	if err := s.svc.RemoveGPSCode(r.Context(), id.Email, r.PathValue("code")); err != nil {
+func (s *Server) apiRemoveRoleCode(w http.ResponseWriter, r *http.Request, id auth.Identity) error {
+	if err := s.svc.RemoveRoleCode(r.Context(), id.Email, r.PathValue("code")); err != nil {
 		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

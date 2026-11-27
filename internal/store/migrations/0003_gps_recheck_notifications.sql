@@ -1,9 +1,9 @@
 -- =============================================================================
--- 0003 — GPS code allowlist, monthly directory re-check, notification journal.
+-- 0003 — Role-code allowlist, monthly directory re-check, notification journal.
 -- =============================================================================
 
--- GPS codes authorized for automatic approval. Managed by administrators in
--- the UI (Admin → GPS codes); every change is audited.
+-- Role codes authorized for automatic approval. Managed by administrators in
+-- the UI (Admin → Role codes); every change is audited.
 CREATE TABLE allowed_gps_codes (
     code        TEXT PRIMARY KEY CHECK (code = lower(code)),
     description TEXT NOT NULL DEFAULT '',
@@ -12,7 +12,7 @@ CREATE TABLE allowed_gps_codes (
 );
 
 -- Monthly re-check of active licenses against the enterprise directory.
--- Baseline = site / business_unit / gps_code recorded at assignment.
+-- Baseline = site / business_unit / role code recorded at assignment.
 ALTER TABLE license_assignments
     ADD COLUMN dir_checked_at            TIMESTAMPTZ,  -- last successful check
     ADD COLUMN dir_check_result          TEXT CHECK (dir_check_result IN ('OK', 'CHANGED', 'INELIGIBLE', 'ERROR')),

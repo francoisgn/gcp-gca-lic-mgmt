@@ -407,7 +407,7 @@ func TestAdminReservationDirectoryRecheck(t *testing.T) {
 	mustOutcome(t, res, service.OutcomeAssigned)
 	_, res = e.Request(t, flagged)
 	mustOutcome(t, res, service.OutcomeAssigned)
-	exec(`UPDATE license_assignments SET assigned_at = now() - interval '2 months', gps_code = 'ffffffff'`)
+	exec(`UPDATE license_assignments SET assigned_at = now() - interval '2 months', role_code = 'ffffffff'`)
 
 	summary, err := e.Svc.RecheckDirectory(ctx)
 	if err != nil || !strings.Contains(summary, "checked=2 ok=1 changed=1 ineligible=0") {
@@ -417,7 +417,7 @@ func TestAdminReservationDirectoryRecheck(t *testing.T) {
 	if a.DirCheckResult == nil || *a.DirCheckResult != service.CheckOK || a.DirCheckedAt == nil || len(a.DriftFields) != 0 || a.IneligibleReason != nil {
 		t.Fatalf("reservation flagged by the re-check: %+v", a)
 	}
-	if a.DirCurrentGPSCode == nil { // the directory values are still read
+	if a.DirCurrentRoleCode == nil { // the directory values are still read
 		t.Fatalf("directory values not recorded: %+v", a)
 	}
 	for _, check := range []string{"CHANGED", "INELIGIBLE", "UNCHECKED"} {

@@ -92,7 +92,7 @@ func TestPagesAndAuthorization(t *testing.T) {
 		{"alex.martin@example.com", "/api/obs/depths", 200},
 		{"alex.martin@example.com", "/api/obs/deviations", 200},
 		{"alex.martin@example.com", "/api/obs/consumption?by=bu", 200},
-		{"alex.martin@example.com", "/api/obs/consumption?by=gps", 200},
+		{"alex.martin@example.com", "/api/obs/consumption?by=role_code", 200},
 		{"alex.martin@example.com", "/api/obs/consumption?by=site", 400},
 		{"jane.doe@example.com", "/api/obs/consumption?by=bu", 403},
 		{"super.admin@example.com", "/observability", 200},
@@ -178,7 +178,7 @@ func TestStepNumbers(t *testing.T) {
 	}
 }
 
-// The inventory API serves pages and filters on GPS codes; the page offset
+// The inventory API serves pages and filters on role codes; the page offset
 // is not part of the filter used by mass removal.
 func TestInventoryAPI(t *testing.T) {
 	ts, _ := newServer(t)
@@ -203,8 +203,8 @@ func TestInventoryAPI(t *testing.T) {
 	if code, v = post("/api/admin/inventory", `{"offset": 1}`); code != 200 || v["offset"] != 1.0 || len(v["rows"].([]any)) != int(total)-1 {
 		t.Fatalf("second row on: HTTP %d %v", code, v)
 	}
-	if code, v = post("/api/admin/inventory", `{"gpsCodes": ["not-a-code"]}`); code != 200 || v["total"] != 0.0 {
-		t.Fatalf("gps filter: HTTP %d %v", code, v)
+	if code, v = post("/api/admin/inventory", `{"roleCodes": ["not-a-code"]}`); code != 200 || v["total"] != 0.0 {
+		t.Fatalf("role-code filter: HTTP %d %v", code, v)
 	}
 	if code, _ = post("/api/admin/unassign-by-filter", `{"filter": {"offset": 1}, "expected": 3}`); code != 400 {
 		t.Fatalf("offset accepted in a mass removal filter: HTTP %d", code)

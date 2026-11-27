@@ -220,7 +220,7 @@
         el('div', { class: 'dir-chips' },
           el('span', { class: 'badge badge--plain' }, `Site ${res.site}`),
           el('span', { class: 'badge badge--plain' }, `Business unit ${res.businessUnit}`),
-          el('span', { class: 'badge badge--plain' }, `GPS ${res.gpsCode}`))));
+          el('span', { class: 'badge badge--plain' }, `Role ${res.roleCode}`))));
       if (res.poolExhausted) {
         document.getElementById('submit-intro').replaceChildren(alertBox('ko', 'Pool exhausted',
           el('p', {}, `Every license is assigned. Your validated request will join the waiting list at position #${res.nextPosition} and be served automatically.`)));

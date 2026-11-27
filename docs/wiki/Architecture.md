@@ -85,7 +85,7 @@ sequenceDiagram
   W->>DB: draft request
   W->>ED: GET /v1/accounts?email= (5 s)
   W->>DB: directory result
-  W-->>U: OK (site, BU, masked GPS)
+  W-->>U: OK (site, BU, masked role code)
   U->>W: POST /api/request/{id}/submit (10 s budget)
   W->>DB: lock pool · getPool · reserve seat · unlock
   W->>G: add to IAM bundle group

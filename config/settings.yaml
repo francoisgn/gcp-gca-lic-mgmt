@@ -21,7 +21,7 @@ directory:
     status: status
     site: site
     business_unit: businessUnit
-    gps_code: gpsCode
+    role_code: roleCode
   # Optional — directory behind an OAuth2 gateway, role code resolved by a
   # second call, answer cache (all off by default; see the Enterprise
   # Directory wiki page):

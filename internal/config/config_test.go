@@ -15,7 +15,7 @@ func TestRepositorySettingsFiles(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
-		if s.Directory.Fields.GPSCode == "" || s.Tracker.Mode == "" || s.Mail.From == "" {
+		if s.Directory.Fields.RoleCode == "" || s.Tracker.Mode == "" || s.Mail.From == "" {
 			t.Fatalf("%s: incomplete settings %+v", f, s)
 		}
 	}
@@ -41,7 +41,7 @@ func TestPrecedence(t *testing.T) {
 	if c.TrackerMode != "log" || c.GitLabProject != "platform/gca-license-portal" || c.GitLabToken != "test-token" {
 		t.Fatalf("tracker = %s %s", c.TrackerMode, c.GitLabProject)
 	}
-	if c.DirectoryFields.GPSCode != "gpsCode" || c.DirectoryTimeout.String() != "5s" {
+	if c.DirectoryFields.RoleCode != "roleCode" || c.DirectoryTimeout.String() != "5s" {
 		t.Fatalf("fields = %+v timeout=%v", c.DirectoryFields, c.DirectoryTimeout)
 	}
 }

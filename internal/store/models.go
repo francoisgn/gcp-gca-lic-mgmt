@@ -56,7 +56,7 @@ type Request struct {
 	DirAccountStatus *string                  `db:"dir_account_status" json:"dirAccountStatus"`
 	DirSite          *string                  `db:"dir_site" json:"dirSite"`
 	DirBusinessUnit  *string                  `db:"dir_business_unit" json:"dirBusinessUnit"`
-	DirGPSCode       *string                  `db:"dir_gps_code" json:"dirGpsCode"`
+	DirRoleCode      *string                  `db:"dir_role_code" json:"dirRoleCode"`
 	DirReason        *string                  `db:"dir_reason" json:"dirReason"`
 
 	EscalatedAt *time.Time `db:"escalated_at" json:"escalatedAt"`
@@ -102,7 +102,7 @@ type Assignment struct {
 	LastUsageAt    *time.Time              `db:"last_usage_at" json:"lastUsageAt"`
 	Site           *string                 `db:"site" json:"site"`
 	BusinessUnit   *string                 `db:"business_unit" json:"businessUnit"`
-	GPSCode        *string                 `db:"gps_code" json:"gpsCode"`
+	RoleCode       *string                 `db:"role_code" json:"roleCode"`
 	MigratedAt     *time.Time              `db:"migrated_at" json:"migratedAt"`
 	BackportedAt   *time.Time              `db:"backported_at" json:"backportedAt"` // adopted from Google (deviation)
 	// Admin reservation ("Assign / reserve"): the license ends only at its
@@ -123,7 +123,7 @@ type Assignment struct {
 	DirCurrentStatus       *string    `db:"dir_current_status" json:"dirCurrentStatus"`
 	DirCurrentSite         *string    `db:"dir_current_site" json:"dirCurrentSite"`
 	DirCurrentBusinessUnit *string    `db:"dir_current_business_unit" json:"dirCurrentBusinessUnit"`
-	DirCurrentGPSCode      *string    `db:"dir_current_gps_code" json:"dirCurrentGpsCode"`
+	DirCurrentRoleCode     *string    `db:"dir_current_role_code" json:"dirCurrentRoleCode"`
 	DriftFields            []string   `db:"drift_fields" json:"driftFields"`
 	DriftDetectedAt        *time.Time `db:"drift_detected_at" json:"driftDetectedAt"`
 	IneligibleReason       *string    `db:"ineligible_reason" json:"ineligibleReason"`
@@ -215,8 +215,8 @@ type JobRun struct {
 	Error      *string    `db:"error" json:"error"`
 }
 
-// GPSCode is an entry of the allowlist of GPS codes.
-type GPSCode struct {
+// RoleCode is an entry of the allowlist of role codes.
+type RoleCode struct {
 	Code        string    `db:"code" json:"code"`
 	Description string    `db:"description" json:"description"`
 	AddedBy     string    `db:"added_by" json:"addedBy"`

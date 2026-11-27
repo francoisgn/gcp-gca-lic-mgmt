@@ -90,11 +90,11 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 	if err := s.Fake.SetSeats(12); err != nil {
 		return err
 	}
-	// GPS codes authorized for automatic approval (managed in Admin → GPS codes).
+	// Role codes authorized for automatic approval (managed in Admin → Role codes).
 	teams := []string{"Platform engineering", "Data & AI", "Embedded software", "Cloud operations", "Quality & test",
 		"Digital factory", "Cybersecurity", "Product lines A", "Product lines B", "R&D tooling", "Mobile apps", "Customer portal"}
-	for i, code := range directory.SimulatorGPSCodes {
-		if _, err := s.DB.AddGPSCodes(ctx, []string{code}, teams[i%len(teams)], "super.admin@example.com"); err != nil {
+	for i, code := range directory.SimulatorRoleCodes {
+		if _, err := s.DB.AddRoleCodes(ctx, []string{code}, teams[i%len(teams)], "super.admin@example.com"); err != nil {
 			return err
 		}
 	}
@@ -158,7 +158,7 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 		}
 		a := &store.Assignment{UserEmail: d.email, SubscriptionID: cur.ID, RequestID: &r.ID, Source: d.source,
 			Duration: d.duration, AssignedAt: at, ExpiresAt: d.duration.AddTo(at), LastUsageAt: usage,
-			Site: r.DirSite, BusinessUnit: r.DirBusinessUnit, GPSCode: r.DirGPSCode}
+			Site: r.DirSite, BusinessUnit: r.DirBusinessUnit, RoleCode: r.DirRoleCode}
 		if d.source == domain.SourceAdmin {
 			a.AssignedBy = ptr("alex.martin@example.com")
 			r.EscalatedAt, r.EscDivision, r.EscEntity, r.EscProject = ptr(at.Add(-2*time.Hour)), ptr("Engineering"), ptr("Platform"), ptr("Developer portal")
@@ -195,7 +195,7 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 			return err
 		}
 		a := &store.Assignment{UserEmail: email, SubscriptionID: cur.ID, RequestID: &r.ID, Source: src, Duration: "1M",
-			AssignedAt: at, ExpiresAt: domain.Duration("1M").AddTo(at), Site: r.DirSite, BusinessUnit: r.DirBusinessUnit, GPSCode: r.DirGPSCode}
+			AssignedAt: at, ExpiresAt: domain.Duration("1M").AddTo(at), Site: r.DirSite, BusinessUnit: r.DirBusinessUnit, RoleCode: r.DirRoleCode}
 		if src == domain.SourceAdmin {
 			a.AssignedBy = ptr("alex.martin@example.com")
 		}
@@ -255,7 +255,7 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 	for _, p := range []struct {
 		email string
 		hours float64
-	}{{"mia.ko@example.com", 26}, {"tom.nogps@example.com", 5}} {
+	}{{"mia.ko@example.com", 26}, {"tom.norole@example.com", 5}} {
 		r, err := newRequest(p.email, ago(p.hours/24), domain.ReqPendingAdmin, "3M")
 		if err != nil {
 			return err
@@ -329,7 +329,7 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 	}
 	if err := s.DB.InsertAssignment(ctx, &store.Assignment{UserEmail: "max.orphan@example.com", SubscriptionID: cur.ID,
 		RequestID: &gr.ID, Source: domain.SourceAuto, Duration: "3M", AssignedAt: ago(8), ExpiresAt: domain.Duration("3M").AddTo(ago(8)),
-		LastUsageAt: ptr(ago(1)), Site: gr.DirSite, BusinessUnit: gr.DirBusinessUnit, GPSCode: gr.DirGPSCode}); err != nil {
+		LastUsageAt: ptr(ago(1)), Site: gr.DirSite, BusinessUnit: gr.DirBusinessUnit, RoleCode: gr.DirRoleCode}); err != nil {
 		return err
 	}
 	if err := exec(`INSERT INTO deviations (user_email, subscription_id, kind, detected_at, last_seen_at, resolved_at, resolution, resolved_by)
@@ -339,7 +339,7 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 
 	// --- Monthly directory re-check results (inventory flags) ----------------------------
 	if err := exec(`UPDATE license_assignments SET dir_checked_at = now() - interval '3 days', dir_check_result = 'OK',
-		dir_current_status = 'OK', dir_current_site = site, dir_current_business_unit = business_unit, dir_current_gps_code = gps_code
+		dir_current_status = 'OK', dir_current_site = site, dir_current_business_unit = business_unit, dir_current_role_code = role_code
 		WHERE ended_at IS NULL AND assigned_at < now() - interval '10 days'`); err != nil {
 		return err
 	}
@@ -347,9 +347,9 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 		drift_fields = '{site}', drift_detected_at = now() - interval '2 days' WHERE user_email = 'chloe.hall@example.com' AND ended_at IS NULL`); err != nil {
 		return err
 	}
-	if err := exec(`UPDATE license_assignments SET dir_check_result = 'INELIGIBLE', dir_current_gps_code = '0badc0de',
-		drift_fields = '{gps_code}', drift_detected_at = now() - interval '1 day',
-		ineligible_reason = 'Your GPS code (0b••••de) is not in the list of codes authorized for automatic approval.'
+	if err := exec(`UPDATE license_assignments SET dir_check_result = 'INELIGIBLE', dir_current_role_code = '0badc0de',
+		drift_fields = '{role_code}', drift_detected_at = now() - interval '1 day',
+		ineligible_reason = 'Your role code (0b••••de) is not in the list of codes authorized for automatic approval.'
 		WHERE user_email = 'hugo.allen@example.com' AND ended_at IS NULL`); err != nil {
 		return err
 	}

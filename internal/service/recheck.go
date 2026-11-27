@@ -26,10 +26,10 @@ const (
 // successful check). The load is spread evenly: ~1/30 of the licenses per night.
 //
 // Results (inventory filters "Directory check"):
-//   - CHANGED    site, business unit or GPS code differ from the values
+//   - CHANGED    site, business unit or role code differ from the values
 //     recorded at assignment (an admin can accept the new values);
 //   - INELIGIBLE the user would not be auto-approved today (account KO, not
-//     found, external, GPS code missing / not in the allowlist...);
+//     found, external, role code missing / not in the allowlist...);
 //   - ERROR      the directory did not answer: retried the next night.
 //
 // Nothing is removed automatically: administrators decide (filter + mass removal).
@@ -94,7 +94,7 @@ func (s *Service) recheckOne(ctx context.Context, a store.Assignment) (string, e
 		return CheckError, s.DB.SetDirectoryCheckError(ctx, a.ID, err.Error())
 	}
 
-	check := store.DirectoryCheck{Status: acc.Status, Site: acc.Site, BusinessUnit: acc.BusinessUnit, GPSCode: acc.GPSCode}
+	check := store.DirectoryCheck{Status: acc.Status, Site: acc.Site, BusinessUnit: acc.BusinessUnit, RoleCode: acc.RoleCode}
 	if a.AdminReserved {
 		check.Result = CheckOK // reserved by an administrator: neither drift nor eligibility
 		return check.Result, s.DB.SetDirectoryCheck(ctx, a.ID, check, now)
@@ -105,7 +105,7 @@ func (s *Service) recheckOne(ctx context.Context, a store.Assignment) (string, e
 		name     string
 		baseline *string
 		current  string
-	}{{"site", a.Site, acc.Site}, {"business_unit", a.BusinessUnit, acc.BusinessUnit}, {"gps_code", a.GPSCode, acc.GPSCode}} {
+	}{{"site", a.Site, acc.Site}, {"business_unit", a.BusinessUnit, acc.BusinessUnit}, {"role_code", a.RoleCode, acc.RoleCode}} {
 		if f.baseline != nil && *f.baseline != f.current {
 			check.DriftFields = append(check.DriftFields, f.name)
 		}

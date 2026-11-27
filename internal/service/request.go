@@ -31,7 +31,7 @@ type DirectoryResult struct {
 	Reason         string                  `json:"reason,omitempty"`
 	Site           string                  `json:"site,omitempty"`
 	BusinessUnit   string                  `json:"businessUnit,omitempty"`
-	GPSCode        string                  `json:"gpsCode,omitempty"`
+	RoleCode       string                  `json:"roleCode,omitempty"`
 	BufferPosition int                     `json:"bufferPosition,omitempty"`
 	BufferTotal    int                     `json:"bufferTotal,omitempty"`
 	PoolExhausted  bool                    `json:"poolExhausted"`
@@ -110,7 +110,7 @@ func (s *Service) CheckDirectory(ctx context.Context, user auth.Identity, in For
 	now := s.Now()
 	s.applyDirectory(req, acc, outcome, reason, now)
 	res := &DirectoryResult{RequestID: req.ID, Outcome: outcome, Reason: reason,
-		Site: acc.Site, BusinessUnit: acc.BusinessUnit, GPSCode: maskGPS(acc.GPSCode)}
+		Site: acc.Site, BusinessUnit: acc.BusinessUnit, RoleCode: maskRoleCode(acc.RoleCode)}
 
 	switch outcome {
 	case domain.DirTechnicalKO:
@@ -167,21 +167,21 @@ func (s *Service) evaluateDirectory(ctx context.Context, email string, acc direc
 }
 
 // eligible applies the automatic approval rules: not an external account,
-// directory status and GPS code format (policy.yaml), GPS code present in the
+// directory status and role code format (policy.yaml), role code present in the
 // allowlist managed by the administrators (database).
 func (s *Service) eligible(ctx context.Context, email string, acc directory.Account) (bool, string, error) {
 	if s.Policy.IsExternal(email) {
 		return false, ExternalReason, nil
 	}
-	if ok, reason := s.Policy.Eligibility.Evaluate(acc.Status, acc.BusinessUnit, acc.GPSCode); !ok {
+	if ok, reason := s.Policy.Eligibility.Evaluate(acc.Status, acc.BusinessUnit, acc.RoleCode); !ok {
 		return false, reason, nil
 	}
-	allowed, err := s.DB.IsGPSAllowed(ctx, acc.GPSCode)
+	allowed, err := s.DB.IsRoleCodeAllowed(ctx, acc.RoleCode)
 	if err != nil {
 		return false, "", err
 	}
 	if !allowed {
-		return false, fmt.Sprintf("Your GPS code (%s) is not in the list of codes authorized for automatic approval.", maskGPS(acc.GPSCode)), nil
+		return false, fmt.Sprintf("Your role code (%s) is not in the list of codes authorized for automatic approval.", maskRoleCode(acc.RoleCode)), nil
 	}
 	return true, "", nil
 }
@@ -196,7 +196,7 @@ func (s *Service) applyDirectory(req *store.Request, acc directory.Account, outc
 	}
 	if acc.Email != "" {
 		req.DirAccountStatus, req.DirSite = &acc.Status, &acc.Site
-		req.DirBusinessUnit, req.DirGPSCode = &acc.BusinessUnit, &acc.GPSCode
+		req.DirBusinessUnit, req.DirRoleCode = &acc.BusinessUnit, &acc.RoleCode
 	}
 }
 
@@ -377,8 +377,8 @@ func (s *Service) ownedRequest(ctx context.Context, q store.Q, user auth.Identit
 	return req, nil
 }
 
-// maskGPS hides the middle of a GPS code ("a3••••1e").
-func maskGPS(code string) string {
+// maskRoleCode hides the middle of a role code ("a3••••1e").
+func maskRoleCode(code string) string {
 	if len(code) < 6 {
 		return code
 	}

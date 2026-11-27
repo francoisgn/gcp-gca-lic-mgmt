@@ -23,7 +23,7 @@ Gemini Code Assist seats are bought as a subscription with a fixed license pool,
 
 ## Features
 
-- **Self-service** — progressive request form (training, duration, usage details), automatic approval when the user's directory attribute (called *GPS code* in the UI) is in the allowlist. License, IAM roles and confirmation e-mail are delivered within a 10-second budget.
+- **Self-service** — progressive request form (training, duration, usage details), automatic approval when the user's directory attribute (called *role code* in the UI) is in the allowlist. License, IAM roles and confirmation e-mail are delivered within a 10-second budget.
 - **Fair pool** — waiting list when the pool is exhausted, buffer when Google times out (retried every 7 min, the seat stays reserved), removal after 7 days without usage or at expiry.
 - **Admin control** — escalations (external `*.ext@` accounts always go through an admin), approve / reject with history, manual assignment that reserves the license (*Assign / reserve*: kept when unused), atomic transfer, criteria-based mass removal, allowlist managed in the UI, audit log.
 - **Continuous compliance** — monthly re-check of every license against the enterprise directory (assignment anniversary), drift and "no longer eligible" flags in the inventory.

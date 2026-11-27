@@ -54,7 +54,7 @@
     <div class="kpi"><div class="kpi__label">External licenses</div><div class="kpi__value">{{$s.Mix.External}}<span class="text-faint" style="font-size: 18px"> / {{$s.Mix.Active}}</span></div>
       {{template "kpibar" dict "Tone" "amber" "Pct" (pct $s.Mix.External $s.Mix.Active) "Label" (printf "%.1f" $s.ExternalPct) "Sub" "of active licenses"}}</div>
     <div class="kpi {{if $s.Mix.Changed}}kpi--warn{{end}}"><div class="kpi__label">Directory data changed</div><div class="kpi__value">{{$s.Mix.Changed}}</div>
-      {{template "kpibar" dict "Tone" "blue" "Pct" (pct $s.Mix.Changed $s.Mix.Active) "Sub" "site, BU or GPS code changed"}}</div>
+      {{template "kpibar" dict "Tone" "blue" "Pct" (pct $s.Mix.Changed $s.Mix.Active) "Sub" "site, BU or role code changed"}}</div>
     <div class="kpi {{if $s.Mix.Ineligible}}kpi--ko{{end}}"><div class="kpi__label">No longer eligible</div><div class="kpi__value">{{$s.Mix.Ineligible}}</div>
       {{template "kpibar" dict "Tone" "rose" "Pct" (pct $s.Mix.Ineligible $s.Mix.Active) "Sub" "monthly directory re-check"}}</div>
     <div class="kpi {{if $s.Mix.CheckErrors}}kpi--warn{{end}}"><div class="kpi__label">Re-check failed</div><div class="kpi__value">{{$s.Mix.CheckErrors}}</div>
@@ -142,13 +142,13 @@
     </div>
   </section>
 
-  {{/* --- Consumption by business unit / GPS code ------------------------- */}}
+  {{/* --- Consumption by business unit / role code ------------------------- */}}
   <section class="section" id="consumption">
     <div class="section__head">
-      <div><h2>Consumption</h2><p>Active licenses per business unit or GPS code — display only, no quota. Click a line to open it in the inventory.</p></div>
+      <div><h2>Consumption</h2><p>Active licenses per business unit or role code — display only, no quota. Click a line to open it in the inventory.</p></div>
       <div class="chips" role="group" aria-label="Group by" id="cons-by">
         <button class="chip chip--sm" type="button" data-by="bu" aria-pressed="true">Business unit</button>
-        <button class="chip chip--sm" type="button" data-by="gps" aria-pressed="false">GPS code</button>
+        <button class="chip chip--sm" type="button" data-by="role_code" aria-pressed="false">Role code</button>
       </div>
     </div>
     <div class="table-wrap cons-wrap"><table class="cons">
@@ -167,7 +167,7 @@
       </div>
       <div class="stack" id="inv-filters" style="margin-bottom: 16px"></div>
       <div class="table-wrap inv-wrap"><table>
-        <thead><tr><th><input type="checkbox" id="inv-all" aria-label="Select all"></th><th>User</th><th>Site</th><th>BU / GPS</th><th>Source</th><th>Assigned</th><th>Expires</th><th>Last usage</th><th>Directory</th><th>Google</th></tr></thead>
+        <thead><tr><th><input type="checkbox" id="inv-all" aria-label="Select all"></th><th>User</th><th>Site</th><th>BU / Role</th><th>Source</th><th>Assigned</th><th>Expires</th><th>Last usage</th><th>Directory</th><th>Google</th></tr></thead>
         <tbody id="inv-body"><tr><td colspan="10" class="table-empty">Loading…</td></tr></tbody>
       </table></div>
       <div class="pager" id="inv-pager" hidden>

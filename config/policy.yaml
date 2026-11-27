@@ -25,11 +25,11 @@ accounts:
   external_suffix: ".ext"
 
 # Automatic approval rules applied to the enterprise directory answer.
-# The GPS codes authorized for automatic approval are managed by the
-# administrators in the portal (Admin → GPS codes), not in this file.
+# The role codes authorized for automatic approval are managed by the
+# administrators in the portal (Admin → Role codes), not in this file.
 eligibility:
   account_statuses: ["OK"]
-  gps_code_pattern: "^[0-9a-fA-F]{8}$"
+  role_code_pattern: "^[0-9a-fA-F]{8}$"
   allowed_business_units: []   # empty = any business unit
 
 # Nightly re-check of active licenses against the enterprise directory, on the

@@ -5,6 +5,7 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 ## [Unreleased]
 
 ### Changed
+- **Breaking — generic naming of the directory role code**: the directory role-code setting, admin route and tables were renamed — see migration `0010` and the [Configuration](docs/wiki/Configuration.md) page. Settings: `directory.fields.role_code` (default field name `roleCode`, also the field served by the directory simulator) and `eligibility.role_code_pattern` in `policy.yaml`; a file that still carries a former key is refused at start-up (unknown field) instead of being silently ignored. Admin API: `POST /api/admin/role-codes`, `DELETE /api/admin/role-codes/{code}`; consumption grouping `by=role_code`; JSON fields `roleCode`, `roleCodes`, `dirRoleCode`, `dirCurrentRoleCode`. Database: table `allowed_role_codes`, columns `license_requests.dir_role_code`, `license_assignments.role_code` and `dir_current_role_code`, audit actions `role_code.add` / `role_code.remove`, drift field `role_code` — migration `0010` renames them in place and keeps every row, so an existing database upgrades by starting the new version. Simulator markers: `norole`, `badrole`. No alias is kept for the former names.
 - **Manual assignment becomes *Assign / reserve*** (admin page, `POST /api/admin/assign`): the license an administrator assigns by hand — and the license of a **transfer target** — is now **reserved by admin**. It ends only at its expiry or by an administrator removal (single, mass removal, source of a transfer): it is **no longer removed after `unused_days` without usage**, the monthly directory re-check does not flag it, and a rollover to a smaller pool keeps it first. Licenses assigned before this version are not reserved (migration `0009` defaults to `false`); automatic and approved requests are unchanged.
 - ***Assign / reserve* on a user who already holds a license is no longer an error**: nothing is assigned and Google is not called; the license is flagged and its expiry becomes `max(current, now + duration)`, never shortened (audit `license.reserve`, outcome `ADMIN_RESERVED`). **A transfer to a current holder is refused** with a message pointing to *Assign / reserve*.
 - **The escalation reason is mandatory**: the escalation form (and `POST /api/request/{id}/escalate`) requires a `reason` of 10 to 1000 characters once trimmed, counted in characters, checked in the browser and by the server. It is stored in `license_requests.esc_reason` (migration `0007`), shown on the approval card, in the administrators' escalation e-mail (escaped in HTML, indented in text) and in the user's history. Escalations sent before display *Not provided*; division, entity, project and the optional comment are unchanged. **API clients that escalate must now send `reason`.**
@@ -28,8 +29,8 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 - **Keyless delivery**: Workload Identity Federation for one GitLab project and protected refs, `gcalm-deployer` service account limited to image push and rollout (`deploy/terraform/cicd.tf`).
 - The release workflow fills in a release drafted in the GitHub UI.
 
-- **Consumption** by business unit or GPS code on the observability page (active, share, unused, external; GPS codes outside the allowlist flagged): display only, no quota. A line opens the inventory filtered on it.
-- Inventory by pages of 200 rows (every license reachable at 5,000+ seats) and GPS code filter.
+- **Consumption** by business unit or role code on the observability page (active, share, unused, external; role codes outside the allowlist flagged): display only, no quota. A line opens the inventory filtered on it.
+- Inventory by pages of 200 rows (every license reachable at 5,000+ seats) and role-code filter.
 - **Back-port with directory check** (parallel run with the previous tool): Google-only licenses adopted per line or with *Back-port all* (200 per click); directory unavailable = not back-ported; non-eligible / unknown users back-ported and flagged; `backported_at` recorded (inventory *Source → back-ported*), IAM bundle group joined, no e-mail; the user's progress panel shows the form steps as not done and the administrator validation.
 - *Open deviations per day* split Google only / portal only, with back-ported licenses per day.
 - GitLab CI hardening: `IMAGE_REGISTRY` selects the registry of every Docker Hub image (internal mirror), the Go build cache is kept per job type, and the *Continuous Integration* page gains hardening notes (pull policy, environment naming, Terraform plan / manual apply with a dedicated identity).
@@ -50,7 +51,7 @@ First alpha: complete feature set, validated with the simulators (fake Google AP
 ### Self-service
 - Landing page showing the state of the user's license (active, buffer, waiting list, pending admin, rejected, new) with a numbered progress panel.
 - Progressive request form: identity, training, duration (7 days → 1 year), usage questions from `policy.yaml`, enterprise directory validation, escalation to an administrator.
-- Automatic approval: directory lookup → GPS code → GPS code in the allowlist managed by admins. External accounts (`*.ext@`) are never auto-approved.
+- Automatic approval: directory lookup → role code → role code in the allowlist managed by admins. External accounts (`*.ext@`) are never auto-approved.
 - License, cloud roles and confirmation e-mail in under 10 seconds; Google timeouts go to a priority buffer retried every 7 minutes with the seat kept.
 - Directory unavailable: the request stops with a clear message, the user tries again.
 
@@ -63,7 +64,7 @@ First alpha: complete feature set, validated with the simulators (fake Google AP
 - E-mail at every step change, with a journal.
 
 ### Administration and observability
-- Approvals, waiting list, buffer, assign and atomic transfer, GPS codes allowlist, e-mail journal, audit.
+- Approvals, waiting list, buffer, assign and atomic transfer, role-code allowlist, e-mail journal, audit.
 - Observability: license flows and period waterfall, queue / buffer / deviation depth, external license ratio, directory drift, inventory with filters and mass removal, technical KPIs (directory load and availability, errors, response times, timeouts, Google calls).
 
 ### Platform

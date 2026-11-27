@@ -60,7 +60,7 @@ func (s *Service) backportOne(ctx context.Context, admin string, d store.Deviati
 		slog.Warn("back-port stopped: enterprise directory unavailable", "email", d.UserEmail, "err", lerr)
 		return false, &UserError{Status: http.StatusServiceUnavailable, Msg: BackportUnavailable}
 	default:
-		check = store.DirectoryCheck{Result: CheckOK, Status: acc.Status, Site: acc.Site, BusinessUnit: acc.BusinessUnit, GPSCode: acc.GPSCode}
+		check = store.DirectoryCheck{Result: CheckOK, Status: acc.Status, Site: acc.Site, BusinessUnit: acc.BusinessUnit, RoleCode: acc.RoleCode}
 		ok, reason, err := s.eligible(ctx, d.UserEmail, acc)
 		if err != nil {
 			return false, err
@@ -79,7 +79,7 @@ func (s *Service) backportOne(ctx context.Context, admin string, d store.Deviati
 	a := &store.Assignment{UserEmail: d.UserEmail, SubscriptionID: d.SubscriptionID, Source: domain.SourceReconciled,
 		AssignedBy: &admin, Duration: dates.Duration, AssignedAt: dates.AssignedAt,
 		ExpiresAt: dates.ExpiresAt, LastUsageAt: gu.RecentUsage, BackportedAt: &now,
-		Site: nonEmpty(check.Site), BusinessUnit: nonEmpty(check.BusinessUnit), GPSCode: nonEmpty(check.GPSCode)}
+		Site: nonEmpty(check.Site), BusinessUnit: nonEmpty(check.BusinessUnit), RoleCode: nonEmpty(check.RoleCode)}
 	err = s.DB.Tx(ctx, func(q store.Q) error {
 		if err := q.InsertAssignment(ctx, a); err != nil {
 			if store.IsUniqueViolation(err) {

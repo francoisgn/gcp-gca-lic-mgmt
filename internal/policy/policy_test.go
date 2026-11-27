@@ -55,10 +55,10 @@ func TestEligibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := p.Eligibility
-	// The GPS allowlist is a database table (checked by the service).
+	// The role-code allowlist is a database table (checked by the service).
 	cases := []struct {
-		status, bu, gps string
-		ok              bool
+		status, bu, role string
+		ok               bool
 	}{
 		{"OK", "412", "a3f09c1e", true},
 		{"KO", "412", "a3f09c1e", false},
@@ -67,13 +67,13 @@ func TestEligibility(t *testing.T) {
 		{"OK", "999", "a3f09c1e", false},
 	}
 	for _, c := range cases {
-		if ok, reason := e.Evaluate(c.status, c.bu, c.gps); ok != c.ok || (!ok && reason == "") {
+		if ok, reason := e.Evaluate(c.status, c.bu, c.role); ok != c.ok || (!ok && reason == "") {
 			t.Errorf("%+v: ok=%v reason=%q", c, ok, reason)
 		}
 	}
 	open, _ := Parse([]byte(`{}`))
 	if ok, _ := open.Eligibility.Evaluate("OK", "123", "deadbeef"); !ok {
-		t.Error("open policy should accept any valid GPS code")
+		t.Error("open policy should accept any valid role code")
 	}
 }
 

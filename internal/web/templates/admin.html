@@ -24,7 +24,7 @@
     <button class="tab" role="tab" aria-selected="false" data-tab="queue">Waiting list</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="buffer">Buffer</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="actions">Assign / reserve &amp; transfer</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="gps">GPS codes <span class="badge badge--plain">{{len $o.GPSCodes}}</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="role-codes">Role codes <span class="badge badge--plain">{{len $o.RoleCodes}}</span></button>
     <button class="tab" role="tab" aria-selected="false" data-tab="notifications">Notifications</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="audit">Decisions &amp; audit</button>
   </div>
@@ -59,7 +59,7 @@
             <span class="badge badge--plain">Account {{or (str .DirAccountStatus) "—"}}</span>
             <span class="badge badge--plain">Site {{or (str .DirSite) "—"}}</span>
             <span class="badge badge--plain">BU {{or (str .DirBusinessUnit) "—"}}</span>
-            {{$g := str .DirGPSCode}}<span class="badge badge--plain">GPS {{if $g}}{{$g}}{{else}}—{{end}}</span>
+            {{$g := str .DirRoleCode}}<span class="badge badge--plain">Role {{if $g}}{{$g}}{{else}}—{{end}}</span>
           </div>
           <div class="eyebrow" style="margin-top: 16px">Escalation</div>
           <div>{{or (str .EscDivision) "Not provided"}} · {{or (str .EscEntity) "Not provided"}} · {{or (str .EscProject) "Not provided"}}</div>
@@ -151,26 +151,26 @@
     </div>
   </section>
 
-  {{/* --- GPS codes allowlist -------------------------------------------- */}}
-  <section data-panel="gps" hidden>
+  {{/* --- Role-code allowlist  -------------------------------------------- */}}
+  <section data-panel="role-codes" hidden>
     <div class="split split--aside">
-      <form class="card" id="gps-form">
-        <h3 class="card__title" style="margin-bottom: 4px">Authorize GPS codes</h3>
-        <p class="text-muted">Users whose directory GPS code is in this list are approved automatically (internal accounts only — <code>*{{.Data.External}}@</code> accounts never are). Paste one or several codes separated by spaces, commas or new lines.</p>
-        <div class="field"><label for="gps-codes">GPS code(s)</label><textarea id="gps-codes" rows="3" placeholder="a3f09c1e, b71d22e4" required></textarea></div>
-        <div class="field"><label for="gps-description">Description <span class="text-faint">(optional)</span></label><input id="gps-description" type="text" maxlength="200" placeholder="Team / cost centre"></div>
+      <form class="card" id="role-form">
+        <h3 class="card__title" style="margin-bottom: 4px">Authorize role codes</h3>
+        <p class="text-muted">Users whose directory role code is in this list are approved automatically (internal accounts only — <code>*{{.Data.External}}@</code> accounts never are). Paste one or several codes separated by spaces, commas or new lines.</p>
+        <div class="field"><label for="role-codes">Role code(s)</label><textarea id="role-codes" rows="3" placeholder="a3f09c1e, b71d22e4" required></textarea></div>
+        <div class="field"><label for="role-description">Description <span class="text-faint">(optional)</span></label><input id="role-description" type="text" maxlength="200" placeholder="Team / cost centre"></div>
         <div class="actions"><button class="btn btn--primary" type="submit">Add</button></div>
       </form>
       <div class="card">
         <div class="card__head"><h3 class="card__title">Authorized codes</h3><span class="text-muted" style="font-size: 13px">Removing a code keeps existing licenses; the nightly check flags them as no longer eligible</span></div>
-        {{- if $o.GPSCodes}}
+        {{- if $o.RoleCodes}}
         <div class="table-wrap" style="max-height: 480px; overflow: auto"><table>
           <thead><tr><th>Code</th><th>Description</th><th class="num">Licenses</th><th>Added</th><th></th></tr></thead>
           <tbody>
-          {{- range $o.GPSCodes}}
+          {{- range $o.RoleCodes}}
             <tr><td class="mono">{{.Code}}</td><td>{{.Description}}</td><td class="num">{{.Licenses}}</td>
               <td style="white-space: nowrap">{{date .AddedAt}}<span class="sub">by {{name .AddedBy}}</span></td>
-              <td class="num"><button class="btn btn--sm btn--ghost" type="button" data-remove-gps="{{.Code}}">Remove</button></td></tr>
+              <td class="num"><button class="btn btn--sm btn--ghost" type="button" data-remove-role="{{.Code}}">Remove</button></td></tr>
           {{- end}}
           </tbody></table></div>
         {{- else}}<div class="empty">{{icon "alert"}}<p>The list is empty: no request can be approved automatically.</p></div>{{end}}

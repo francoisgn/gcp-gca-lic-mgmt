@@ -12,13 +12,13 @@ import (
 )
 
 // Simulator is a deterministic fake enterprise directory. The same e-mail
-// always gets the same site, business unit and GPS code, so demos and tests
+// always gets the same site, business unit and role code, so demos and tests
 // are reproducible. Markers in the local part (tokens separated by . + - _,
 // e.g. "jane.ko@example.com") trigger edge cases:
 //
 //	"ko"      -> account status KO            (functional KO)
-//	"nogps"   -> empty GPS code                (functional KO)
-//	"badgps"  -> GPS code outside the pool     (functional KO: not in the allowlist)
+//	"norole"   -> empty role code                (functional KO)
+//	"badrole"  -> role code outside the pool     (functional KO: not in the allowlist)
 //	"ghost"   -> unknown account, HTTP 404     (functional KO)
 //	"edslow"  -> hangs until the caller's timeout (technical KO: "directory unavailable")
 //	"ederr"   -> HTTP 503                      (technical KO -> buffer)
@@ -30,9 +30,9 @@ type Simulator struct {
 	FailureRate float64
 }
 
-// SimulatorGPSCodes are the GPS codes handed out by the simulator. Like real
+// SimulatorRoleCodes are the role codes handed out by the simulator. Like real
 // cost-centre codes they are shared by many people (one per team).
-var SimulatorGPSCodes = []string{
+var SimulatorRoleCodes = []string{
 	"a3f09c1e", "b71d22e4", "c40e9a17", "d2b6f3a8", "e5a1c0d9", "f0c3b7e2",
 	"1a9e4d6b", "2c7f8e31", "3e5b2a9c", "4d8c1f70", "5b2e7d4a", "6f1a3c85",
 }
@@ -78,7 +78,7 @@ func (s *Simulator) Lookup(ctx context.Context, email string) (Account, error) {
 }
 
 // Profile derives the deterministic account of an e-mail (site, business
-// unit, GPS code, status) without simulating latency or failures.
+// unit, role code, status) without simulating latency or failures.
 func (s *Simulator) Profile(email string) Account {
 	email = strings.ToLower(email)
 	h := fnv.New64a()
@@ -90,16 +90,16 @@ func (s *Simulator) Profile(email string) Account {
 		Status:       "OK",
 		Site:         sites[sum%uint64(len(sites))],
 		BusinessUnit: fmt.Sprintf("%03d", 100+(sum>>8)%900),
-		GPSCode:      SimulatorGPSCodes[(sum>>20)%uint64(len(SimulatorGPSCodes))],
+		RoleCode:     SimulatorRoleCodes[(sum>>20)%uint64(len(SimulatorRoleCodes))],
 	}
 	if HasMarker(email, "ko") {
 		acc.Status = "KO"
 	}
-	if HasMarker(email, "nogps") {
-		acc.GPSCode = ""
+	if HasMarker(email, "norole") {
+		acc.RoleCode = ""
 	}
-	if HasMarker(email, "badgps") {
-		acc.GPSCode = "0badc0de" // valid format, never in the allowlist
+	if HasMarker(email, "badrole") {
+		acc.RoleCode = "0badc0de" // valid format, never in the allowlist
 	}
 	return acc
 }

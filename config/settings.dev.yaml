@@ -18,7 +18,7 @@ directory:
     status: status
     site: site
     business_unit: businessUnit
-    gps_code: gpsCode
+    role_code: roleCode
   simulator:
     failure_rate: 0
     max_latency: 600ms

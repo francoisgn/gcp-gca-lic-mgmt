@@ -7,32 +7,32 @@ import (
 )
 
 // =============================================================================
-// Allowlist of GPS codes (automatic approval)
+// Allowlist of role codes (automatic approval)
 // =============================================================================
 
-// IsGPSAllowed reports whether a GPS code is in the allowlist.
-func (q Q) IsGPSAllowed(ctx context.Context, code string) (bool, error) {
-	return scalar[bool](ctx, q.db, `SELECT EXISTS(SELECT 1 FROM allowed_gps_codes WHERE code = lower($1))`, strings.TrimSpace(code))
+// IsRoleCodeAllowed reports whether a role code is in the allowlist.
+func (q Q) IsRoleCodeAllowed(ctx context.Context, code string) (bool, error) {
+	return scalar[bool](ctx, q.db, `SELECT EXISTS(SELECT 1 FROM allowed_role_codes WHERE code = lower($1))`, strings.TrimSpace(code))
 }
 
-// ListGPSCodes returns the allowlist with the number of active licenses per code.
-func (q Q) ListGPSCodes(ctx context.Context) ([]GPSCode, error) {
-	return many[GPSCode](ctx, q.db, `SELECT g.*, (SELECT count(*) FROM license_assignments a
-		WHERE a.ended_at IS NULL AND lower(a.gps_code) = g.code)::int AS licenses
-		FROM allowed_gps_codes g ORDER BY g.code`)
+// ListRoleCodes returns the allowlist with the number of active licenses per code.
+func (q Q) ListRoleCodes(ctx context.Context) ([]RoleCode, error) {
+	return many[RoleCode](ctx, q.db, `SELECT g.*, (SELECT count(*) FROM license_assignments a
+		WHERE a.ended_at IS NULL AND lower(a.role_code) = g.code)::int AS licenses
+		FROM allowed_role_codes g ORDER BY g.code`)
 }
 
-// AddGPSCodes inserts codes (already validated, lower-cased). Existing codes
+// AddRoleCodes inserts codes (already validated, lower-cased). Existing codes
 // are kept unchanged. Returns the number of codes actually added.
-func (q Q) AddGPSCodes(ctx context.Context, codes []string, description, actor string) (int64, error) {
-	tag, err := q.db.Exec(ctx, `INSERT INTO allowed_gps_codes (code, description, added_by)
+func (q Q) AddRoleCodes(ctx context.Context, codes []string, description, actor string) (int64, error) {
+	tag, err := q.db.Exec(ctx, `INSERT INTO allowed_role_codes (code, description, added_by)
 		SELECT c, $2, $3 FROM unnest($1::text[]) AS c ON CONFLICT (code) DO NOTHING`, codes, description, actor)
 	return tag.RowsAffected(), err
 }
 
-// RemoveGPSCode deletes a code from the allowlist.
-func (q Q) RemoveGPSCode(ctx context.Context, code string) (bool, error) {
-	tag, err := q.db.Exec(ctx, `DELETE FROM allowed_gps_codes WHERE code = lower($1)`, code)
+// RemoveRoleCode deletes a code from the allowlist.
+func (q Q) RemoveRoleCode(ctx context.Context, code string) (bool, error) {
+	tag, err := q.db.Exec(ctx, `DELETE FROM allowed_role_codes WHERE code = lower($1)`, code)
 	return tag.RowsAffected() > 0, err
 }
 
@@ -67,7 +67,7 @@ type DirectoryCheck struct {
 	Status           string
 	Site             string
 	BusinessUnit     string
-	GPSCode          string
+	RoleCode         string
 	DriftFields      []string
 	IneligibleReason string
 }
@@ -81,14 +81,14 @@ func (q Q) SetDirectoryCheck(ctx context.Context, id int64, c DirectoryCheck, at
 	}
 	_, err := q.db.Exec(ctx, `UPDATE license_assignments SET
 		dir_checked_at = $2, dir_check_result = $3, dir_check_error = NULL,
-		dir_current_status = $4, dir_current_site = $5, dir_current_business_unit = $6, dir_current_gps_code = $7,
+		dir_current_status = $4, dir_current_site = $5, dir_current_business_unit = $6, dir_current_role_code = $7,
 		drift_fields = $8,
 		drift_detected_at = CASE WHEN cardinality($8::text[]) = 0 THEN NULL ELSE coalesce(drift_detected_at, $2) END,
 		ineligible_reason = NULLIF($9, ''),
 		site = coalesce(site, NULLIF($5, '')),
 		business_unit = coalesce(business_unit, NULLIF($6, '')),
-		gps_code = coalesce(gps_code, NULLIF($7, ''))
-		WHERE id = $1`, id, at, c.Result, c.Status, c.Site, c.BusinessUnit, c.GPSCode, c.DriftFields, c.IneligibleReason)
+		role_code = coalesce(role_code, NULLIF($7, ''))
+		WHERE id = $1`, id, at, c.Result, c.Status, c.Site, c.BusinessUnit, c.RoleCode, c.DriftFields, c.IneligibleReason)
 	return err
 }
 
@@ -103,7 +103,7 @@ func (q Q) SetDirectoryCheckError(ctx context.Context, id int64, msg string) err
 func (q Q) AcknowledgeDrift(ctx context.Context, emails []string) (int64, error) {
 	tag, err := q.db.Exec(ctx, `UPDATE license_assignments SET
 		site = coalesce(dir_current_site, site), business_unit = coalesce(dir_current_business_unit, business_unit),
-		gps_code = coalesce(dir_current_gps_code, gps_code),
+		role_code = coalesce(dir_current_role_code, role_code),
 		drift_fields = '{}', drift_detected_at = NULL,
 		dir_check_result = CASE WHEN ineligible_reason IS NULL THEN 'OK' ELSE 'INELIGIBLE' END
 		WHERE user_email = ANY($1) AND ended_at IS NULL AND cardinality(drift_fields) > 0`, emails)

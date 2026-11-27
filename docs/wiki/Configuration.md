@@ -37,7 +37,7 @@ directory:
     status: status
     site: site
     business_unit: businessUnit
-    gps_code: gpsCode
+    role_code: roleCode
   # Optional, off by default (see the Enterprise Directory page): auth.oauth2 (client-credentials
   # token), lookup.exists_field / status_ok_values, role_code (second call), cache.
 
@@ -75,9 +75,9 @@ accounts:
 
 eligibility:
   account_statuses: ["OK"]
-  gps_code_pattern: "^[0-9a-fA-F]{8}$"
+  role_code_pattern: "^[0-9a-fA-F]{8}$"
   allowed_business_units: []      # empty = any
-  # GPS codes allowed for auto-approval: database table, Admin → GPS codes
+  # role codes allowed for auto-approval: database table, Admin → Role codes
 
 directory_recheck:
   enabled: true
@@ -160,3 +160,5 @@ Useful for docker compose or a one-off test; production should rely on the YAML.
 | `TRACKER_MODE`, `GITLAB_URL`, `GITLAB_PROJECT`, `JIRA_URL`, `JIRA_USER`, `JIRA_PROJECT`, `JIRA_ISSUE_TYPE` | `tracker.*` |
 
 Invalid combinations stop the process at start-up with an explicit message (e.g. `directory.mode: http` without the API key variable, unknown `auth.type`, `auth.type: oauth2` with a `token_url` that is not `https` or without client id / client secret, `role_code.path` without `key_field` and `field`).
+
+Both files are read strictly: an unknown key stops the process at start-up. The role-code keys are `directory.fields.role_code` (response field holding the role code, default `roleCode`), the optional `directory.role_code` block (second call) and `eligibility.role_code_pattern` in `policy.yaml`; a file written for an earlier pre-release that names them differently must be updated before the upgrade (database: migration `0010`, applied automatically).
