@@ -125,7 +125,7 @@ func (f *FakeLicensing) ListOrders(ctx context.Context) ([]Order, error) {
 	for _, o := range f.st.Orders {
 		start, end := o.Start, o.End
 		out = append(out, Order{
-			Name: f.orderName(o.ID), DisplayName: o.DisplayName, Offer: o.Offer,
+			Name: f.orderName(o.ID), DisplayName: o.DisplayName, Offer: o.Offer, Offers: []string{o.Offer},
 			Start: &start, End: &end, AutoRenew: false, Cancelled: o.Cancelled, CreateTime: o.Start,
 		})
 	}
@@ -277,6 +277,18 @@ func (f *FakeLicensing) newOrder(seats int, endPrevious bool) (string, error) {
 		Users: map[string]*fakeUser{},
 	})
 	return f.orderName(id), f.saveLocked()
+}
+
+// Cancel cancels an order (every line item cancelled): its pool reads 0.
+func (f *FakeLicensing) Cancel(order string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	o, err := f.find(order)
+	if err != nil {
+		return err
+	}
+	o.Cancelled = true
+	return f.saveLocked()
 }
 
 // SetSeats changes the number of seats of the active subscription.

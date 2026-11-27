@@ -8,12 +8,24 @@ Seats released by a job (purge, renewal) are served at once: the job runs the qu
 |---|---|---|
 | `buffer-retry` | `*/7 * * * *` | Retries each pending buffer entry from its stage (credentials → license — Google timeouts only, a directory outage is never buffered); re-sends failed confirmation e-mails; abandons an entry after 30 attempts. |
 | `queue` | `3-59/7 * * * *` | Serves the waiting list while seats are available (max 50 per run). Also triggered immediately after any release of seats (admin removal, purge, deviation fix). |
-| `subscription-refresh` | `0 */3 * * *` | Lists the orders, updates the subscriptions, **switches to the newest active subscription and migrates the licenses** (most recent users first when the new pool is smaller; the others are queued with priority and told their position), reconciles with Google (deviations; last usage copied to `last_usage_at`, only ever moved forward), **reconciles the IAM bundle group with the licenses** (removes roles left without a license, restores missing ones), stores daily seat counters. Super admins can run it from the UI (*Force subscription refresh*). |
+| `subscription-refresh` | `0 */3 * * *` | Lists the orders, stores every Gemini Code Assist order seen (subscriptions history: an ended or cancelled order keeps its last known seat count, name, offer and dates), **switches to the newest active subscription and migrates the licenses** (most recent users first when the new pool is smaller; the others are queued with priority and told their position), reconciles with Google (deviations; last usage copied to `last_usage_at`, only ever moved forward), **reconciles the IAM bundle group with the licenses** (removes roles left without a license, restores missing ones), stores daily seat counters. Super admins can run it from the UI (*Force subscription refresh*). |
 | `purge` | `15 * * * *` | Removes expired licenses and licenses unused for 7 days, e-mails the users, serves the queue. Decides with the **database dates** (`expires_at`; last activity = latest of `assigned_at`, `migrated_at`, `last_usage_at` and the last usage Google reports at that moment) — Google's assignment time is never used. An order switch restarts the unused counter of every license (see [[Functional Specification]], *Purge dates*). |
 | `directory-recheck` | `30 2 * * *` | Monthly re-check of active licenses against the enterprise directory (see below). |
 | `housekeeping` | `30 3 * * *` | Deletes technical KPIs older than 10 days, job history older than 30 days and the e-mail journal older than 90 days. |
 
 Locally (`INPROCESS_SCHEDULER=true`) the same jobs run on tickers inside the process.
+
+## Read-only shadow mode
+
+With `GCP_READ_ONLY_SHADOW=true` every job still runs on its schedule and reads Google; the writes to Google are logged, audited (`shadow_skip`) and skipped, and a skipped write changes nothing in the database (see [[Functional Specification]], *Read-only shadow mode*).
+
+| Job | In shadow mode |
+|---|---|
+| `buffer-retry` | Retries the pending entries: one that reaches a write ends its request as failed (no further retry). Still re-sends failed e-mails. |
+| `queue` | Serves nobody: `served=0 buffered=0 failed=0 (read-only shadow mode, N waiting)`. The waiting list is kept. |
+| `subscription-refresh` | Lists and stores the orders, switches to the newest active order (database records moved with their dates, nobody assigned or requeued), records the deviations and the last usage, stores the seat counters. The IAM bundle group is compared, not changed: `iam_shadow_skipped=N`. |
+| `purge` | Computes what is due, removes nothing, sends no e-mail: `expired=0 unused=0 failed=0 shadow_skipped=N`. |
+| `directory-recheck`, `housekeeping` | Unchanged (no write to Google). |
 
 ## Monthly directory re-check
 

@@ -34,6 +34,7 @@ type Page struct {
 	Dev        bool
 	DevUsers   []DevUser
 	GoogleFake bool
+	Shadow     bool // read-only shadow mode: badge shown to administrators
 	Version    string
 	Year       int
 	Links      policy.Links // top bar: "Help" (user guide), "Admin guide" (admins)
@@ -93,6 +94,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.DevUsers = devUsers
 	}
 	p.GoogleFake = s.cfg.GoogleMode == "fake"
+	p.Shadow = s.svc.Shadow()
 	p.Version = s.version
 	p.Year = time.Now().Year()
 	p.Links = s.svc.Policy.Links

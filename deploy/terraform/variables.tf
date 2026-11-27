@@ -92,6 +92,12 @@ variable "gitlab_jwks_json" {
   default     = ""
 }
 
+variable "read_only_shadow" {
+  description = "Read-only shadow mode: the portal and its jobs run and read Google, but every write (license assign / unassign, IAM bundle group grant / revoke) is logged, audited and skipped. To run the portal next to another tool that stays the only writer, before switching over."
+  type        = bool
+  default     = false
+}
+
 variable "enable_load_balancer" {
   description = "Expose the portal through an external HTTPS load balancer (custom domain, IAP on the backend service only, request logs, maintenance pages) instead of the Cloud Run URL with built-in IAP."
   type        = bool

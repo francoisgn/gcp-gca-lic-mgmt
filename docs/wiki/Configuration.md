@@ -127,8 +127,9 @@ The shipped `config/policy.yaml` therefore contains empty values for the organiz
 | `GOOGLE_MODE` | `fake` | `real` = Procurement API |
 | `BILLING_ACCOUNT_ID` | | billing account holding the orders |
 | `QUOTA_PROJECT` | | project billed for API quota |
-| `GCA_ORDER_MATCH` | `(?i)gemini\|code ?assist\|cloudaicompanion` | regex identifying GCA orders (offer + display name) |
-| `GCA_ORDER_IDS` | | explicit comma-separated order IDs (bypass the regex) |
+| `GCA_ORDER_MATCH` | `(?i)gemini\|code ?assist\|cloudaicompanion` | Gemini Code Assist orders are detected at runtime from what the Procurement API returns for each order: the regex is matched against the **offers of its line items** (cancelled ones included) and its display name. Other products of the billing account are ignored; no list of orders is needed. Override it when your offers are named differently |
+| `GCA_ORDER_IDS` | | override: explicit comma-separated order IDs (only these orders are read, the regex is not used) |
+| `GCP_READ_ONLY_SHADOW` | `false` | read-only shadow mode: reads go to Google, every write (license assign / unassign, IAM bundle group grant / revoke) is logged, audited (`shadow_skip`) and skipped. Terraform: `read_only_shadow`. See [[Functional Specification]], *Read-only shadow mode* |
 | `GCA_PROJECT_ID` | | project users select in the IDE (e-mail) |
 | `CREDENTIALS_MODE` | `fake` | `group` (Cloud Identity), `none` (roles granted elsewhere) |
 | `CREDENTIALS_GROUP` | | e-mail of the IAM bundle group |

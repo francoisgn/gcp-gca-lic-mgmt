@@ -40,6 +40,10 @@ type Config struct {
 	QuotaProject   string // project billed for API quota (X-Goog-User-Project)
 	OrderMatch     *regexp.Regexp
 	OrderIDs       []string // optional explicit order IDs, bypasses OrderMatch
+	// ReadOnlyShadow runs the portal next to another tool that stays the only
+	// writer: every read goes to Google, every write (license assign /
+	// unassign, IAM bundle group grant / revoke) is logged, audited and skipped.
+	ReadOnlyShadow bool
 	FakeStateFile  string
 	FakeSeats      int
 	FakeMaxLatency time.Duration
@@ -146,6 +150,7 @@ func Load() (*Config, error) {
 		BillingAccount: env("BILLING_ACCOUNT_ID", ""),
 		QuotaProject:   env("QUOTA_PROJECT", ""),
 		OrderIDs:       splitList(env("GCA_ORDER_IDS", "")),
+		ReadOnlyShadow: envBool("GCP_READ_ONLY_SHADOW", false),
 		FakeStateFile:  env("FAKE_GOOGLE_STATE_FILE", ".dev/fake-google.json"),
 		FakeSeats:      envInt("FAKE_GOOGLE_SEATS", 12),
 		FakeMaxLatency: envDuration("FAKE_GOOGLE_MAX_LATENCY", 900*time.Millisecond),

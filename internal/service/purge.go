@@ -27,7 +27,7 @@ func (s *Service) Purge(ctx context.Context) (string, error) {
 		return "", err
 	}
 	var expired, unused []store.Assignment
-	var failed int
+	var failed, skipped int
 	err = func() error {
 		users, err := s.Licensing.Enumerate(ctx, cur.ID)
 		if err != nil {
@@ -67,7 +67,13 @@ func (s *Service) Purge(ctx context.Context) (string, error) {
 			if err != nil {
 				return err
 			}
-			failed += len(ko)
+			for _, why := range ko {
+				if why == shadowNotRemoved {
+					skipped++
+				} else {
+					failed++
+				}
+			}
 			*batch.list = removed
 		}
 		return nil
@@ -80,7 +86,13 @@ func (s *Service) Purge(ctx context.Context) (string, error) {
 	if len(expired)+len(unused) > 0 {
 		s.kickQueue()
 	}
-	return fmt.Sprintf("expired=%d unused=%d failed=%d", len(expired), len(unused), failed), nil
+	summary := fmt.Sprintf("expired=%d unused=%d failed=%d", len(expired), len(unused), failed)
+	if s.Shadow() {
+		// What the purge would have removed: the number to compare with the
+		// tool that still owns the removals.
+		summary += fmt.Sprintf(" shadow_skipped=%d", skipped)
+	}
+	return summary, nil
 }
 
 // purgeReason applies the purge rule to one active license: whether it must

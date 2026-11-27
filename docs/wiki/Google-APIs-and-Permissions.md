@@ -12,9 +12,11 @@ Service `cloudcommerceconsumerprocurement.googleapis.com`, used through the offi
 | Unassign | `POST …/licensePool:unassign` `{"usernames": [...]}` | purge, admin removal |
 | Enumerate licensed users | `GET …/licensePool:enumerateLicensedUsers` | landing status (cached), purge, reconciliation |
 
-Useful fields: `LicensePool.totalLicenseCount`, `availableLicenseCount`, `licenseAssignmentProtocol` (must be **manual**); `LicensedUser.username`, `assignTime`, `recentUsageTime` (*"may not be the most recent usage time, updated within 24 hours"*); `Order.lineItems[].lineItemInfo.subscription.{startTime,endTime,autoRenewalEnabled}`.
+Useful fields: `LicensePool.totalLicenseCount`, `availableLicenseCount`, `licenseAssignmentProtocol` (must be **manual**); `LicensedUser.username`, `assignTime`, `recentUsageTime` (*"may not be the most recent usage time, updated within 24 hours"*); `Order.lineItems[].lineItemInfo.offer` (the product reference of an order: `services/{service}/standardOffers/{offer}` or `billingAccounts/{ba}/offers/{offer}`), `Order.lineItems[].lineItemInfo.subscription.{startTime,endTime,autoRenewalEnabled}`, and the same fields under `Order.cancelledLineItems[]` for an order that was cancelled.
 
-A subscription is considered **active** when it has a non-cancelled line item whose subscription window covers *now* and its pool has seats. Gemini Code Assist orders are recognised with `GCA_ORDER_MATCH` (regex on offer + display name) or listed explicitly with `GCA_ORDER_IDS`.
+A subscription is considered **active** when it has a non-cancelled line item whose subscription window covers *now* and its pool has seats. Gemini Code Assist orders are detected at runtime from the listing itself: `GCA_ORDER_MATCH` is matched against the offers of the order's line items (cancelled ones included, so a cancelled order is still recognised) and its display name; the other products of the billing account are ignored. The API exposes no product field other than the offer name, and the portal does not hard-code an offer identifier: the default regex covers the usual names (`gemini`, `code assist`, `cloudaicompanion`) and can be overridden, or bypassed with an explicit list (`GCA_ORDER_IDS`). Every order detected is stored (subscriptions history).
+
+In **read-only shadow mode** (`GCP_READ_ONLY_SHADOW=true`) the two write methods (`licensePool:assign`, `licensePool:unassign`) and the group membership changes are never called; the read permissions are still required.
 
 **Permissions** — custom organization role `gcaLicensePortal` granted on the **billing account** to the web and worker service accounts (step by step, with and without Terraform: [[Authorizing the Portal]]):
 

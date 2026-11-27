@@ -96,7 +96,7 @@ func (s *Service) backportOne(ctx context.Context, admin string, d store.Deviati
 		return false, err
 	}
 	cctx, ccancel := context.WithTimeout(telemetry.WithKind(ctx, telemetry.KindAdmin), s.Cfg.JobCallTimeout)
-	if gerr := s.Credentials.Grant(cctx, d.UserEmail); gerr != nil {
+	if gerr := s.Credentials.Grant(cctx, d.UserEmail); gerr != nil && !shadowSkipped(gerr) {
 		slog.Warn("back-port: IAM bundle grant failed (reconciliation will retry)", "email", d.UserEmail, "err", gerr)
 	}
 	ccancel()

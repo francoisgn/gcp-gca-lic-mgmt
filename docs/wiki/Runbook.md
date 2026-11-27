@@ -13,6 +13,8 @@
 | 🔴 Deviations | GOOGLE_ONLY: license assigned outside the portal (previous tool, console); DB_ONLY: license removed outside the portal | Resolve from *Observability → Deviations*: *Back-port* (or *Back-port all*) adopts Google-only licenses after a directory check. Avoid manual console changes: they bypass the rules. |
 | 🟠 *Back-port all* reports *pending* | The enterprise directory did not answer for those users | Nothing was back-ported for them; click again later. |
 | Parallel run with the previous tool | — | Google is the truth: licenses unknown to the portal only show as *Google only* deviations (chart *Open deviations per day*); the portal never touches them until they are back-ported. Back-port when ready (per line or *Back-port all*), then filter the inventory on *Source → back-ported* + *Directory check → No longer eligible* to review the flagged ones. If another system knows when each license was granted, load these dates into `external_grants` **before** the back-port: the adopted licenses keep their real assignment and expiry dates instead of Google's (see [[Functional Specification]], *Purge dates*). |
+| Parallel run without any write to Google | — | Read-only shadow mode: `read_only_shadow = true` (Terraform) / `GCP_READ_ONLY_SHADOW=true`. Administrators see the *Shadow mode* banner. Compare: top bar counter and *Open deviations* with the other tool, `shadow_skipped=N` in the *purge* summary (what the portal would remove), `iam_shadow_skipped=N` in *subscription-refresh*, and the `shadow_skip` audit entries (*Admin → Decisions & audit*, or SQL below). Align the portal with *Back-port* (Google only) and *Close the record* (Portal only). **Switch**: stop the other tool, review the purge summary and the open deviations, set the variable back to `false`, apply — the next job runs perform the writes. Details: [[Functional Specification]], *Read-only shadow mode*. |
+| 🟠 Requests FAILED with `read-only shadow mode: write to Google skipped` | A user or an admin asked for a license while the portal is in shadow mode | Expected: the portal does not assign yet. Use the other tool, or switch the mode off. |
 | 🔴 Job failing (alert `gcalm/job_errors`) | *Observability → Scheduled jobs* shows the error; *Cloud Run → Jobs → gcalm-<name> → Executions* for the logs | Fix and *Run now* (or *Execute* the Cloud Run job). Jobs are idempotent (safe to re-run). |
 | 🔴 Bad release | New image misbehaves | Roll the previous image back: re-run the `deploy` job of the previous tag, or `scripts/rollout.sh <previous image> <region>`. |
 | Planned maintenance (load balancer exposure) | — | Merge request: `maintenance_portal = true` → `terraform plan` (only the URL map changes) → `apply`. Users get HTTP 503 + `Retry-After` and the maintenance page. Revert the variable to reopen. Details: [[Deployment]]. |
@@ -55,6 +57,14 @@ SELECT id, user_email, status, reserved_at FROM license_requests
 
 -- licenses expiring this week
 SELECT user_email, expires_at FROM license_assignments WHERE ended_at IS NULL AND expires_at < now() + interval '7 days';
+
+-- read-only shadow mode: writes the portal would have sent to Google, last 24 hours
+SELECT ts, target, details->>'op' AS op, jsonb_array_length(details->'users') AS users
+  FROM audit_log WHERE action = 'shadow_skip' AND ts > now() - interval '24 hours' ORDER BY ts DESC;
+
+-- subscriptions history (seats_last_known survives the end of an order)
+SELECT id, state, cancelled, start_time, end_time, seats_last_known, seats_known_at, replaced_by
+  FROM subscriptions ORDER BY start_time DESC NULLS LAST;
 
 -- outbound errors of the last hour
 SELECT target, operation, outcome, count(*) FROM api_calls WHERE ts > now() - interval '1 hour' AND outcome <> 'OK' GROUP BY 1,2,3;

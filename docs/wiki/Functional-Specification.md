@@ -89,6 +89,37 @@ Dates of a **back-ported** license, first source available:
 
 **Accepted edge case — order switch.** The switch date counts as activity: *an order switch restarts the unused counter of every license, because the last usage reported by Google does not survive the switch; without this rule, active users would be removed in bulk right after a switch.* A license that is really unused is therefore removed `unused_days` after the switch at the latest. Expiry dates are not affected by a switch.
 
+### Read-only shadow mode
+
+`GCP_READ_ONLY_SHADOW=true` (Terraform `read_only_shadow`, **off by default**) runs the portal next to another tool that stays the only writer of the license pool and of the IAM bundle group: to compare what the portal sees and would do with what the other tool does, before switching over. Every page and every job runs and **reads** Google as usual; every **write** to Google — license assign / unassign, IAM bundle group grant / revoke — is refused at the boundary of the Google clients, whoever the caller is, with a log line (`shadow mode: write to Google skipped`) and an audit entry `shadow_skip` (actor `system`, target = order or *IAM bundle group*, details `op` and `users`). Administrators see a **Shadow mode** banner on every page.
+
+```mermaid
+flowchart LR
+  P[Portal pages and jobs] -->|reads: orders, pool, licensed users, group members| G[(Google)]
+  P -->|writes: assign, unassign, grant, revoke| S{Shadow mode?}
+  S -->|no| G
+  S -->|yes| K[Skipped: log line + audit entry shadow_skip]
+  O[Other tool, the only writer] -->|assign, unassign, group| G
+  G -->|reconciliation every 3 h: deviations| D[(Portal database)]
+  A[Administrator] -->|back-port, close the record| D
+```
+
+**One rule keeps the database coherent: a skipped write changes nothing in the database either.** No license is recorded as assigned, none is closed as removed, and no e-mail announces an action that did not happen. The database therefore keeps describing Google: it only moves through the reconciliation (deviations), the back-port and *Close the record*, which write to the database alone. Nothing can loop or act in bulk — a job that would have written simply reports the same would-be action at its next run.
+
+| Situation | In shadow mode |
+|---|---|
+| A user submits a request, an admin assigns or approves | The steps run up to the first write, then the request ends as **failed** with an explicit message (*the portal runs in read-only shadow mode*). No seat stays reserved, no license is recorded, nothing is buffered or queued for a retry. A request that finds the pool full is queued as usual. |
+| Waiting list (`queue` job) | **Kept, not served**: the job reports `read-only shadow mode, N waiting`. The list is served once the mode is switched off. |
+| Purge | Computes the expired and unused licenses as usual, removes nothing, sends no e-mail; its summary ends with `shadow_skipped=N` — the number of licenses the portal would have removed, to compare with the other tool. The same licenses are reported again every hour until the other tool removes them. |
+| Admin removal, mass removal, transfer | Refused per user (*read-only shadow mode: license kept*); the database record stays active. |
+| License assigned by the other tool | *Google only* deviation → **Back-port** works (database only; the IAM bundle grant is skipped). |
+| License removed by the other tool | *Portal only* deviation → **Close the record** works (database only). *Remove from Google* and *Assign again* are refused with a message. |
+| Order switch | The portal switches to the new order and the database records follow it **with their dates untouched**; nobody is assigned, requeued or notified, even when the new pool is smaller. Users the other tool has not moved yet are *Portal only* deviations, self-healed as it catches up; the ones it never moves stay open for an administrator to close. As for any order switch, the unused counter restarts (see [Purge dates](#purge-dates)). |
+| IAM bundle group reconciliation | Reports `iam_shadow_skipped=N` (members it would remove or add) and changes nothing. |
+| E-mails | Those that follow a write (license active, removed, requeued) are not sent, since the write does not happen. The others are (directory KO, escalation to administrators, rejection): set `MAIL_MODE=log` to silence them all during the parallel run. |
+
+Limits to know: the `shadow_skip` entries of the recurring jobs repeat at every run (one entry per batch, with the list of users: hourly for the purge, every 3 hours for the group), and a request made in the portal during the shadow period ends as failed — users keep using the other tool until the switch. Switching the mode off needs no data migration: the next runs of the jobs perform the writes that were being skipped (purge of what is due, queue served, group aligned) — review the purge summary and the open deviations first.
+
 ## 3. Administration (admins and super admins)
 
 ![Admin](images/admin-approvals.png)
@@ -121,6 +152,8 @@ Directory column: badge of the last monthly re-check (hover = changed fields, re
 | User | **no e-mail**. The progress panel shows the path: form steps not done (red), directory result, *Admin validation — back-ported by an administrator*, credentials and license done. |
 
 Inventory: chip *Source → back-ported* (date of the back-port under the badge). Observability: *Open deviations per day* split *Google only* / *Portal only*, and back-ported licenses per day.
+
+**Subscriptions history.** Every Gemini Code Assist order seen on the billing account is stored (table `subscriptions`) and listed: order ID and name, state (*Active*, *Inactive*, *Cancelled* when every line item is cancelled in Google), start and end, seats, successor order (*Replaced by*). The data comes from the Procurement API listing used to detect the orders — nothing is configured per order. Once an order is ended or cancelled its pool reads 0: the history keeps the **last seat count read while the order was active** (shown as *last known* with its date), as well as the name, offer and dates Google no longer returns. An order stored once stays in the history even if it stops being detected (detection settings narrowed afterwards): it is then listed as inactive and never used for assignments.
 
 Super admins additionally get: **Force subscription refresh**, **Run now** on each job, and (fake mode only) the simulation panel.
 

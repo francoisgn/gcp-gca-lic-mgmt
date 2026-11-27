@@ -9,6 +9,8 @@ create_gca_users_group = false
 portal_users           = ["domain:example.com"]
 image                  = "europe-west1-docker.pkg.dev/my-gca-portal/gcalm/gcalm:1.0.0"
 alert_email            = "platform-team@example.com"
+# Observe only, next to another tool that stays the only writer of the licenses (default false):
+# read_only_shadow = true
 # Directory, GitLab and SMTP endpoints: config/settings.yaml (versioned).
 # Keyless CI/CD from GitLab (optional): project allowed to deploy, instance URL.
 gitlab_project_path = "platform/gca-license-portal"

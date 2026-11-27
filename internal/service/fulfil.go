@@ -199,6 +199,16 @@ func (s *Service) firstPendingStage(req *store.Request) domain.BufferStage {
 // stepError routes an error of a pipeline step: transient -> buffer,
 // permanent -> failed request.
 func (s *Service) stepError(ctx context.Context, req *store.Request, stage domain.BufferStage, err error) (*FulfilResult, error) {
+	if shadowSkipped(err) {
+		// Shadow mode: the request ends here (no buffer, no queue: a retry
+		// would be skipped again), the seat reservation is released and no
+		// license is recorded.
+		res, ferr := s.failRequest(ctx, req, stage, err)
+		if res != nil {
+			res.Message = "The portal runs in read-only shadow mode: it does not assign licenses yet. Your request was not fulfilled."
+		}
+		return res, ferr
+	}
 	if telemetry.IsTransient(err) || errors.Is(err, context.DeadlineExceeded) {
 		return s.toBuffer(ctx, req, stage, err)
 	}
@@ -297,7 +307,9 @@ func (s *Service) failRequest(ctx context.Context, req *store.Request, stage dom
 	wctx, cancel := detached(ctx, 5*time.Second)
 	defer cancel()
 	now := s.Now()
-	slog.Error("request failed", "email", req.UserEmail, "stage", stage, "err", cause)
+	if !shadowSkipped(cause) { // a skipped write is already logged, it is not a technical error
+		slog.Error("request failed", "email", req.UserEmail, "stage", stage, "err", cause)
+	}
 	err := s.DB.Tx(wctx, func(q store.Q) error {
 		req.Status = domain.ReqFailed
 		req.CompletedAt = &now

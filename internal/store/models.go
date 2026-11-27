@@ -22,6 +22,11 @@ type Subscription struct {
 	LastSeenAt     time.Time  `db:"last_seen_at" json:"lastSeenAt"`
 	InactiveSince  *time.Time `db:"inactive_since" json:"inactiveSince"`
 	ReplacedBy     *string    `db:"replaced_by" json:"replacedBy"`
+	// History: the last pool size read while the order was usable (seats_total
+	// reads 0 once the order is ended or cancelled) and when it was read.
+	SeatsLastKnown int        `db:"seats_last_known" json:"seatsLastKnown"`
+	SeatsKnownAt   *time.Time `db:"seats_known_at" json:"seatsKnownAt"`
+	Cancelled      bool       `db:"cancelled" json:"cancelled"` // every line item cancelled in Google
 }
 
 // ShortID returns the order ID part of the resource name.

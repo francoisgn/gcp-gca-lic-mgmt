@@ -246,3 +246,36 @@ func TestTopBarGuideLinks(t *testing.T) {
 		}
 	}
 }
+
+// The shadow mode badge is shown to administrators only, on every page, and
+// only when the mode is on. The subscriptions history is part of Observability.
+func TestShadowBadge(t *testing.T) {
+	ts, e := newServer(t)
+	const badge = `<span class="badge badge--warn">Shadow mode</span>`
+	if _, body := get(t, ts, "super.admin@example.com", "/observability"); strings.Contains(body, badge) {
+		t.Fatal("shadow badge rendered while the mode is off")
+	} else if !strings.Contains(body, "Subscriptions history") || !strings.Contains(body, "Replaced by") {
+		t.Fatal("subscriptions history missing from Observability")
+	}
+
+	srv, err := New(e.Cfg, e.ShadowService(), jobs.NewRunner(e.DB), e.Roles, auth.Dev{DefaultUser: "jane.doe@example.com"}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shadow := httptest.NewServer(srv.Handler())
+	t.Cleanup(shadow.Close)
+	for _, c := range []struct {
+		user, path string
+		admin      bool
+	}{
+		{"jane.doe@example.com", "/", false},
+		{"jane.doe@example.com", "/admin", false}, // 403 page
+		{"alex.martin@example.com", "/", true},
+		{"alex.martin@example.com", "/admin", true},
+		{"super.admin@example.com", "/observability", true},
+	} {
+		if _, body := get(t, shadow, c.user, c.path); strings.Contains(body, badge) != c.admin {
+			t.Errorf("%s %s: shadow badge = %v, want %v", c.user, c.path, !c.admin, c.admin)
+		}
+	}
+}

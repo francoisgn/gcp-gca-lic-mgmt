@@ -16,6 +16,8 @@ locals {
     GCA_PROJECT_ID     = var.gca_project_id
     CREDENTIALS_MODE   = "group"
     CREDENTIALS_GROUP  = var.gca_users_group_email
+    # Read-only shadow mode: reads go to Google, writes are logged and skipped.
+    GCP_READ_ONLY_SHADOW = tostring(var.read_only_shadow)
   }
 
   # Env var name (as referenced by *_secret_env in settings.yaml) => secret.

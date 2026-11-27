@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/domain"
@@ -33,15 +34,23 @@ func (s *Service) RefreshSubscriptions(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("list orders: %w", err)
 	}
+	stored, err := s.DB.SubscriptionIDs(ctx)
+	if err != nil {
+		return "", err
+	}
 	var seen []string
 	var candidates []store.Subscription
 	for _, o := range orders {
-		if len(s.Cfg.OrderIDs) == 0 && !s.Cfg.OrderMatch.MatchString(o.Offer+" "+o.DisplayName) {
+		gca := s.isGCAOrder(o)
+		if !gca && !slices.Contains(stored, o.Name) {
 			continue // not a Gemini Code Assist order
 		}
+		// An order stored earlier that is not detected anymore (Google stopped
+		// returning its line items, or the detection settings were narrowed)
+		// stays in the history as inactive: it is never used for assignments.
 		sub := store.Subscription{ID: o.Name, DisplayName: o.DisplayName, Offer: o.Offer,
-			StartTime: o.Start, EndTime: o.End, AutoRenew: o.AutoRenew, State: "INACTIVE"}
-		if o.ActiveAt(now) {
+			StartTime: o.Start, EndTime: o.End, AutoRenew: o.AutoRenew, Cancelled: o.Cancelled, State: "INACTIVE"}
+		if gca && o.ActiveAt(now) {
 			pool, err := s.Licensing.GetPool(ctx, o.Name)
 			switch {
 			case telemetry.Classify(err) == telemetry.OutcomeNotFound:
@@ -114,6 +123,18 @@ func (s *Service) RefreshSubscriptions(ctx context.Context) (string, error) {
 	return summary, nil
 }
 
+// isGCAOrder detects a Gemini Code Assist order from what the Procurement API
+// returns for it: the offers of its line items (cancelled ones included, so
+// an order keeps being recognised once it is cancelled) and its display name,
+// matched against GCA_ORDER_MATCH. With GCA_ORDER_IDS the listing is already
+// restricted to the configured orders: every order returned is one.
+func (s *Service) isGCAOrder(o gcp.Order) bool {
+	if len(s.Cfg.OrderIDs) > 0 {
+		return true
+	}
+	return s.Cfg.OrderMatch.MatchString(strings.Join(o.Offers, " ") + " " + o.DisplayName)
+}
+
 // newer reports whether subscription a started after b (a different order).
 func newer(a, b *store.Subscription) bool {
 	return a.ID != b.ID && a.StartTime != nil && (b.StartTime == nil || a.StartTime.After(*b.StartTime))
@@ -183,6 +204,20 @@ func (s *Service) migrate(ctx context.Context, from, to *store.Subscription) (mo
 			default:
 				overflow = append(overflow, a)
 			}
+		}
+		if s.Shadow() && len(toAssign)+len(overflow) > 0 {
+			// Shadow mode: the other tool moves the licenses to the new order,
+			// at its own pace. The database records follow the order switch
+			// with their dates untouched; nobody is assigned, requeued or
+			// notified. Whoever is not in the new pool yet shows up as a
+			// DB_ONLY deviation, self-healed when the other tool catches up.
+			pending := make([]string, 0, len(toAssign)+len(overflow))
+			for _, a := range slices.Concat(toAssign, overflow) {
+				pending = append(pending, a.UserEmail)
+			}
+			auditShadowSkip(ctx, s.DB, gcp.ShadowAssign, to.ID, pending)
+			keep = slices.Concat(keep, toAssign, overflow)
+			toAssign, overflow = nil, nil
 		}
 		now := s.Now()
 		for chunk := range slices.Chunk(toAssign, unassignChunk) {
@@ -310,7 +345,7 @@ func (s *Service) reconcile(ctx context.Context, cur *store.Subscription) (strin
 		if err != nil {
 			return err
 		}
-		if err := s.DB.UpdateSeats(ctx, cur.ID, pool.Total, pool.Available); err != nil {
+		if err := s.DB.UpdateSeats(ctx, cur.ID, pool.Total, pool.Available, observedAt); err != nil {
 			return err
 		}
 		if err := s.DB.UpsertSeatStats(ctx, observedAt.In(s.Cfg.TimeZone), pool.Total, pool.Assigned()); err != nil {
@@ -367,6 +402,17 @@ func (s *Service) reconcileCredentials(ctx context.Context, google map[string]gc
 	slices.Sort(revoke)
 	slices.Sort(grant)
 	revoke, grant = revoke[:min(len(revoke), maxIAMChanges)], grant[:min(len(grant), maxIAMChanges)]
+	if s.Shadow() {
+		// The other tool owns the group: report what would change, in one
+		// audit entry per kind instead of one skipped call per member.
+		if len(revoke) > 0 {
+			auditShadowSkip(ctx, s.DB, gcp.ShadowRevoke, groupTarget, revoke)
+		}
+		if len(grant) > 0 {
+			auditShadowSkip(ctx, s.DB, gcp.ShadowGrant, groupTarget, grant)
+		}
+		return fmt.Sprintf("iam_members=%d iam_revoked=0 iam_granted=0 iam_shadow_skipped=%d", len(members), len(revoke)+len(grant))
+	}
 
 	call := func(f func(context.Context, string) error, email string) bool {
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)

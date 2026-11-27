@@ -59,6 +59,16 @@ The environment variable names (`DIRECTORY_API_KEY`, `GITLAB_TOKEN`, `SMTP_PASSW
 - [ ] Request a license with a test account; check the group membership and the confirmation e-mail (*Admin → Notifications*).
 - [ ] *Scheduled jobs* table: every job ran once (*Run now*).
 
+## Optional: parallel run in read-only shadow mode
+
+To run the portal next to another tool that stays the only writer of the licenses, deploy it with:
+
+```hcl
+read_only_shadow = true # default false
+```
+
+The Cloud Run service and jobs get `GCP_READ_ONLY_SHADOW=true`: they read Google as usual, and every write (license assign / unassign, IAM bundle group membership) is logged, audited (`shadow_skip`) and skipped. Administrators see a *Shadow mode* banner. The IAM setup is unchanged (the write permissions are simply not used), so switching over is only `read_only_shadow = false` and `terraform apply` — after stopping the other tool and reviewing the purge summary and the open deviations ([[Runbook]]). What the portal does and does not do meanwhile: [[Functional Specification]], *Read-only shadow mode*.
+
 ## Optional: custom domain behind a load balancer
 
 By default the portal is the Cloud Run URL with the built-in IAP (nothing to do). Set `enable_load_balancer = true` to publish it on your own domain through an external HTTPS load balancer (`deploy/terraform/lb.tf`):

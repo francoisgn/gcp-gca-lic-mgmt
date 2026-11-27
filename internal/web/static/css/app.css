@@ -191,6 +191,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: var(--s-6) 0; }
   .brand__name span { display: none; }
 }
 
+/* Read-only shadow mode banner (administrators) */
+.shadowbar { background: rgba(250, 179, 135, 0.06); border-bottom: 1px solid rgba(250, 179, 135, 0.25); font-size: 13px; }
+.shadowbar__inner { display: flex; gap: var(--s-3); align-items: center; padding: var(--s-2) 0; flex-wrap: wrap; }
+
 /* Dev banner */
 .devbar { background: repeating-linear-gradient(135deg, rgba(249, 226, 175, 0.08) 0 12px, transparent 12px 24px); border-bottom: 1px solid rgba(249, 226, 175, 0.25); font-size: 13px; }
 .devbar__inner { display: flex; gap: var(--s-3); align-items: center; padding: var(--s-2) 0; flex-wrap: wrap; }
