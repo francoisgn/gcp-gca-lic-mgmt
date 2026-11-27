@@ -14,10 +14,10 @@ import (
 //   - licenses whose requested duration elapsed are removed (EXPIRED);
 //   - licenses without usage for policy.unused_days (7) are removed (UNUSED).
 //
-// The "last activity" of a license is the most recent of: assignment date,
-// subscription rollover date, last usage stored in the database and last
-// usage reported by Google (recentUsageTime, refreshed by Google within 24h).
-// Released seats are given to the waiting list.
+// The database is the source of truth of the dates: the assignment and expiry
+// dates are only read from it (see purgeReason). Google only provides the last
+// usage (recentUsageTime, refreshed by Google within 24h). Released seats are
+// given to the waiting list.
 func (s *Service) Purge(ctx context.Context) (string, error) {
 	cur, err := s.DB.CurrentSubscription(ctx)
 	if errors.Is(err, store.ErrNotFound) {
@@ -44,17 +44,11 @@ func (s *Service) Purge(ctx context.Context) (string, error) {
 		now := s.Now()
 		threshold := time.Duration(s.Policy.UnusedDays) * 24 * time.Hour
 		for _, a := range active {
-			if !a.ExpiresAt.After(now) {
+			switch reason, remove := purgeReason(a, usage[a.UserEmail], now, threshold); {
+			case !remove:
+			case reason == domain.EndExpired:
 				expired = append(expired, a)
-				continue
-			}
-			last := a.AssignedAt
-			for _, t := range []*time.Time{a.MigratedAt, a.LastUsageAt, usage[a.UserEmail]} {
-				if t != nil && t.After(last) {
-					last = *t
-				}
-			}
-			if now.Sub(last) >= threshold {
+			default:
 				unused = append(unused, a)
 			}
 		}
@@ -87,6 +81,43 @@ func (s *Service) Purge(ctx context.Context) (string, error) {
 		s.kickQueue()
 	}
 	return fmt.Sprintf("expired=%d unused=%d failed=%d", len(expired), len(unused), failed), nil
+}
+
+// purgeReason applies the purge rule to one active license: whether it must
+// be removed at `now`, and why. googleUsage is the last usage reported by
+// Google for the user (nil: none); it is the only input not read from the
+// database.
+//
+//   - EXPIRED: the database expiry date is reached;
+//   - UNUSED: no activity for `unused` (see lastActivity).
+func purgeReason(a store.Assignment, googleUsage *time.Time, now time.Time, unused time.Duration) (domain.EndReason, bool) {
+	if !a.ExpiresAt.After(now) {
+		return domain.EndExpired, true
+	}
+	if now.Sub(lastActivity(a, googleUsage)) >= unused {
+		return domain.EndUnused, true
+	}
+	return "", false
+}
+
+// lastActivity is the start of the "unused" counter of a license: the most
+// recent of the database assignment date, the subscription rollover date
+// (migrated_at), the last usage stored in the database and the last usage
+// reported by Google.
+//
+// The rollover date counts as activity on purpose. When an order is replaced,
+// Google re-assigns every license in the new order and the last usage it
+// reports starts empty again; without this rule, users whose stored usage is
+// a few days old would be removed in bulk right after the switch. Accepted
+// consequence: an order switch restarts the unused counter of every license.
+func lastActivity(a store.Assignment, googleUsage *time.Time) time.Time {
+	last := a.AssignedAt
+	for _, t := range []*time.Time{a.MigratedAt, a.LastUsageAt, googleUsage} {
+		if t != nil && t.After(last) {
+			last = *t
+		}
+	}
+	return last
 }
 
 // Housekeeping is the daily cleanup job: technical KPIs retention (10 days),

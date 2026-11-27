@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -26,9 +27,11 @@ import (
 //     the back-port (the deviation stays open, try again later); an unknown or
 //     non-eligible user is back-ported and flagged "not eligible" in the
 //     inventory: administrators decide;
-//   - Google's assignment time and last usage are kept: the 7-day usage rule
-//     applies at once, without exception; expiry = default duration from the
-//     back-port;
+//   - the dates come from the best known source (see backportDates): the
+//     external grant of the user when the deployment provides one, otherwise
+//     Google's assignment time with expiry = default duration from the
+//     back-port. Google's last usage is kept: the 7-day usage rule applies at
+//     once, without exception;
 //   - the user joins the IAM bundle group (best effort, the 3-hourly
 //     reconciliation catches up); no e-mail is sent.
 
@@ -68,13 +71,14 @@ func (s *Service) backportOne(ctx context.Context, admin string, d store.Deviati
 	}
 
 	now := s.Now()
-	assignedAt := gu.AssignTime
-	if assignedAt.IsZero() || assignedAt.After(now) {
-		assignedAt = now
+	grant, err := s.DB.ExternalGrant(ctx, d.UserEmail)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return false, err
 	}
+	dates := backportDates(grant, gu, s.Policy.DefaultDuration, now)
 	a := &store.Assignment{UserEmail: d.UserEmail, SubscriptionID: d.SubscriptionID, Source: domain.SourceReconciled,
-		AssignedBy: &admin, Duration: s.Policy.DefaultDuration, AssignedAt: assignedAt,
-		ExpiresAt: s.Policy.DefaultDuration.AddTo(now), LastUsageAt: gu.RecentUsage, BackportedAt: &now,
+		AssignedBy: &admin, Duration: dates.Duration, AssignedAt: dates.AssignedAt,
+		ExpiresAt: dates.ExpiresAt, LastUsageAt: gu.RecentUsage, BackportedAt: &now,
 		Site: nonEmpty(check.Site), BusinessUnit: nonEmpty(check.BusinessUnit), GPSCode: nonEmpty(check.GPSCode)}
 	err = s.DB.Tx(ctx, func(q store.Q) error {
 		if err := q.InsertAssignment(ctx, a); err != nil {
@@ -97,8 +101,49 @@ func (s *Service) backportOne(ctx context.Context, admin string, d store.Deviati
 	}
 	ccancel()
 	_ = s.DB.Audit(ctx, admin, "deviation.backport", d.UserEmail, map[string]any{
-		"deviation": d.ID, "directory": check.Result, "reason": check.IneligibleReason})
+		"deviation": d.ID, "directory": check.Result, "reason": check.IneligibleReason,
+		"dates_source": dates.Source, "assigned_at": dates.AssignedAt.UTC().Format(time.RFC3339),
+		"expires_at": dates.ExpiresAt.UTC().Format(time.RFC3339)})
 	return check.Result == CheckIneligible, nil
+}
+
+// Source of the dates of a back-ported license (audit detail "dates_source").
+const (
+	DatesSourceExternal = "external" // external grant of the user
+	DatesSourceGoogle   = "google"   // assignment time reported by Google
+	DatesSourceDefault  = "default"  // nothing known: the back-port time
+)
+
+// licenseDates are the dates the database records for an adopted license.
+type licenseDates struct {
+	AssignedAt time.Time
+	ExpiresAt  time.Time
+	Duration   domain.Duration
+	Source     string // DatesSource*
+}
+
+// backportDates chooses the dates of a back-ported license from the best
+// known source, in order:
+//
+//  1. the external grant of the user (nil when the deployment provides none):
+//     assignment, expiry and duration are taken as they are, even when the
+//     expiry is already passed — the next purge then removes the license;
+//  2. Google's assignment time, with the default duration counted from the
+//     back-port. Google resets this time whenever the order is replaced, so
+//     it may be more recent than the real grant;
+//  3. the back-port time, when Google reports no usable assignment time.
+//
+// From then on the database dates are the reference of the purge: they are
+// never read from Google again.
+func backportDates(grant *store.ExternalGrant, gu gcp.LicensedUser, def domain.Duration, now time.Time) licenseDates {
+	if grant != nil {
+		return licenseDates{AssignedAt: grant.AssignedAt, ExpiresAt: grant.ExpiresAt, Duration: grant.Duration, Source: DatesSourceExternal}
+	}
+	dates := licenseDates{AssignedAt: gu.AssignTime, ExpiresAt: def.AddTo(now), Duration: def, Source: DatesSourceGoogle}
+	if gu.AssignTime.IsZero() || gu.AssignTime.After(now) {
+		dates.AssignedAt, dates.Source = now, DatesSourceDefault
+	}
+	return dates
 }
 
 // licensedUser finds a user in the Google list of a subscription.

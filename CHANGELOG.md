@@ -10,6 +10,8 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 - Terraform creates the Cloud Run service and jobs, then ignores image changes: images are rolled out by CI/CD or `scripts/rollout.sh`.
 
 ### Added
+- **External grants for back-port dates**: new optional table `external_grants` (`user_email`, `assigned_at`, `expires_at`, `duration`; migration `0005`), filled by a deployment-specific importer. When a Google-only license is back-ported, its dates come from the best known source: the user's external grant, otherwise Google's assignment time, otherwise the back-port time. The source is recorded in the audit log (`deviation.backport`, detail `dates_source` = `external` / `google` / `default`, with the dates). **The table is empty by default: back-port behaves as before.**
+- Documentation of the **purge dates** (functional specification): the database is the source of truth of the assignment and expiry dates, Google only provides the last usage; an order switch restarts the unused counter of every license (accepted edge case, now covered by a test).
 - **Guide links** in `policy.yaml`: `links.user_guide` (*Help* entry of the top bar, footer of every user e-mail) and `links.admin_guide` (administrators only: top bar and escalation e-mail). Both are empty by default: nothing is displayed.
 - **GitLab CI/CD** (`.gitlab-ci.yml`): lint, vulnerability scan, race tests on PostgreSQL, Terraform validation, secret scan, image to Artifact Registry, rollout to Cloud Run.
 - **Keyless delivery**: Workload Identity Federation for one GitLab project and protected refs, `gcalm-deployer` service account limited to image push and rollout (`deploy/terraform/cicd.tf`).

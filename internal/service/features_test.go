@@ -445,3 +445,175 @@ func TestBackport(t *testing.T) {
 		t.Errorf("directory step of a flagged user: %+v", v.Steps[4])
 	}
 }
+
+// Dates of a back-ported license: the external grant of the user wins over
+// Google's assignment time (reset at each order switch), which wins over the
+// back-port time. The source is recorded in the audit log, and the purge then
+// only knows the database dates.
+func TestBackportDatesSource(t *testing.T) {
+	e := testenv.New(t, 10)
+	now := e.Clock.Now()
+	switched, used := now.AddDate(0, 0, -2), now.AddDate(0, 0, -1) // the order was replaced 2 days ago
+	const granted, lapsed, google, unknown = "kim.granted@example.com", "lou.lapsed@example.com",
+		"max.google@example.com", "zoe.undated@example.com"
+	for _, u := range []string{granted, lapsed, google} {
+		if err := e.Fake.Seed(u, switched, &used); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.Fake.Seed(unknown, time.Time{}, &used); err != nil { // Google reports no assignment time
+		t.Fatal(err)
+	}
+	grant := store.ExternalGrant{UserEmail: "Kim.Granted@example.com", // stored lower-cased
+		AssignedAt: now.AddDate(0, -5, 0), ExpiresAt: now.AddDate(0, 1, 0), Duration: "6M"}
+	if err := e.DB.UpsertExternalGrant(ctx, grant); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.DB.UpsertExternalGrant(ctx, store.ExternalGrant{UserEmail: lapsed,
+		AssignedAt: now.AddDate(0, -3, -1), ExpiresAt: now.AddDate(0, 0, -1), Duration: "3M"}); err != nil {
+		t.Fatal(err)
+	}
+	// Invalid rows are refused by the database.
+	for _, bad := range []store.ExternalGrant{
+		{UserEmail: google, AssignedAt: now, ExpiresAt: now.AddDate(0, 1, 0), Duration: "soon"},
+		{UserEmail: google, AssignedAt: now, ExpiresAt: now.AddDate(0, 0, -1), Duration: "1M"},
+	} {
+		if err := e.DB.UpsertExternalGrant(ctx, bad); err == nil {
+			t.Fatalf("invalid external grant accepted: %+v", bad)
+		}
+	}
+	if all, err := e.DB.ExternalGrants(ctx); err != nil || len(all) != 2 || all[0].UserEmail != granted {
+		t.Fatalf("external grants: %+v %v", all, err)
+	}
+
+	if _, err := e.Svc.RefreshSubscriptions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.Svc.BackportAll(ctx, "alex.martin@example.com")
+	if err != nil || res.Backported != 4 {
+		t.Fatalf("backport all: %+v %v", res, err)
+	}
+	backported := e.Clock.Now()
+	sources := map[string]string{}
+	audit, err := e.DB.ListAudit(ctx, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range audit {
+		if entry.Action == "deviation.backport" {
+			sources[entry.Target], _ = entry.Details["dates_source"].(string)
+		}
+	}
+	near := func(got, want time.Time) bool { return got.Sub(want).Abs() < 30*time.Second }
+	exact := func(got, want time.Time) bool { return got.Sub(want).Abs() <= time.Millisecond }
+	defaultExpiry := e.Policy.DefaultDuration.AddTo(backported)
+	for _, c := range []struct {
+		email, source         string
+		duration              domain.Duration
+		assignedAt, expiresAt time.Time
+		same                  func(got, want time.Time) bool
+	}{
+		// External grant: its dates and duration, not the switch date.
+		{granted, service.DatesSourceExternal, "6M", grant.AssignedAt, grant.ExpiresAt, exact},
+		// No grant: Google's assignment time, default duration from the back-port.
+		{google, service.DatesSourceGoogle, e.Policy.DefaultDuration, switched, defaultExpiry, near},
+		// Nothing known: the back-port time.
+		{unknown, service.DatesSourceDefault, e.Policy.DefaultDuration, backported, defaultExpiry, near},
+	} {
+		a, err := e.DB.ActiveAssignment(ctx, c.email)
+		if err != nil {
+			t.Fatalf("%s: %v", c.email, err)
+		}
+		if !c.same(a.AssignedAt, c.assignedAt) || !c.same(a.ExpiresAt, c.expiresAt) || a.Duration != c.duration {
+			t.Errorf("%s: assigned %v expires %v duration %s, want %v %v %s", c.email,
+				a.AssignedAt, a.ExpiresAt, a.Duration, c.assignedAt, c.expiresAt, c.duration)
+		}
+		if a.LastUsageAt == nil || !exact(*a.LastUsageAt, used) {
+			t.Errorf("%s: last usage %v, want Google's %v", c.email, a.LastUsageAt, used)
+		}
+		if sources[c.email] != c.source {
+			t.Errorf("%s: dates_source = %q, want %q", c.email, sources[c.email], c.source)
+		}
+	}
+	if sources[lapsed] != service.DatesSourceExternal {
+		t.Errorf("%s: dates_source = %q", lapsed, sources[lapsed])
+	}
+
+	// The purge applies the database dates: the grant that already lapsed
+	// expires, whatever Google's (recent) assignment time; the others stay.
+	if _, err := e.Svc.Purge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if h, _ := e.DB.AssignmentHistory(ctx, lapsed, 1); len(h) != 1 || *h[0].EndReason != domain.EndExpired {
+		t.Fatalf("%s: history %+v", lapsed, h)
+	}
+	if n := activeCount(t, e); n != 3 {
+		t.Fatalf("active licenses after the purge = %d, want 3", n)
+	}
+}
+
+// Order switch: the database dates survive it, but the last usage does not
+// (Google re-assigns every license and reports no usage until the user works
+// again). The switch date counts as activity, so nobody is removed in bulk
+// right after it: every user keeps the license for unused_days, then the
+// usual rule applies again.
+func TestPurgeAfterOrderSwitch(t *testing.T) {
+	e := testenv.New(t, 5)
+	users := []string{"ann.idle@example.com", "bob.idle@example.com"} // "idle": worst case, never used again
+	before := map[string]*store.Assignment{}
+	for _, u := range users {
+		_, res := e.Request(t, u)
+		mustOutcome(t, res, service.OutcomeAssigned)
+		before[u], _ = e.DB.ActiveAssignment(ctx, u)
+	}
+	setUsage(t, e, users[0], time.Minute) // used on the first day, stored in the database
+
+	purge := func(wantActive int, when string) {
+		t.Helper()
+		summary, err := e.Svc.Purge(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := activeCount(t, e); n != wantActive {
+			t.Fatalf("%s: %d active license(s), want %d (%s)", when, n, wantActive, summary)
+		}
+	}
+	e.Clock.Advance(6 * 24 * time.Hour)
+	purge(2, "day 6, before the switch")
+
+	if _, err := e.Fake.Rollover(5); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Svc.RefreshSubscriptions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cur, _ := e.DB.CurrentSubscription(ctx)
+	for _, u := range users {
+		a, err := e.DB.ActiveAssignment(ctx, u)
+		if err != nil || a.SubscriptionID != cur.ID || a.MigratedAt == nil {
+			t.Fatalf("%s not migrated: %+v %v", u, a, err)
+		}
+		if !a.AssignedAt.Equal(before[u].AssignedAt) || !a.ExpiresAt.Equal(before[u].ExpiresAt) {
+			t.Errorf("%s: dates changed by the switch: %v / %v, want %v / %v", u,
+				a.AssignedAt, a.ExpiresAt, before[u].AssignedAt, before[u].ExpiresAt)
+		}
+	}
+	if google, _ := e.Fake.Enumerate(ctx, cur.ID); len(google) != 2 || google[0].RecentUsage != nil || google[1].RecentUsage != nil {
+		t.Fatalf("new pool: %+v (the last usage must not survive the switch)", google)
+	}
+
+	// 9 days without usage, 3 days after the switch: nobody is removed.
+	e.Clock.Advance(3 * 24 * time.Hour)
+	purge(2, "3 days after the switch")
+	// Almost unused_days after the switch: still there.
+	e.Clock.Advance(4*24*time.Hour - time.Hour)
+	purge(2, "1 hour before unused_days after the switch")
+	// unused_days after the switch: the 7-day rule applies again.
+	e.Clock.Advance(time.Hour)
+	purge(0, "unused_days after the switch")
+	for _, u := range users {
+		if h, _ := e.DB.AssignmentHistory(ctx, u, 1); len(h) != 1 || *h[0].EndReason != domain.EndUnused {
+			t.Errorf("%s: history %+v", u, h)
+		}
+	}
+}

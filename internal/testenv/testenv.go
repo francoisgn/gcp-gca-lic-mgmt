@@ -89,7 +89,7 @@ func New(t *testing.T, seats int, opts ...Option) *Env {
 	}
 	if _, err := db.Pool.Exec(ctx, `TRUNCATE subscriptions, license_requests, license_assignments, queue_entries,
 		buffer_entries, deviations, api_calls, daily_stats, feedback, audit_log, job_runs, allowed_gps_codes,
-		notifications RESTART IDENTITY CASCADE`); err != nil {
+		notifications, external_grants RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 

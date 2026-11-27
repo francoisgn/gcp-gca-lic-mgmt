@@ -58,12 +58,36 @@ Request date, assignment date, planned end · how to set up Gemini Code Assist i
 | Auto-approval | User e-mail → directory lookup → GPS code → **GPS code in the allowlist table** (Admin → GPS codes) ⇒ approved. Also required: internal account, training ✓, directory account status `OK`, GPS code format (`policy.eligibility`), business unit allowed (optional list). Otherwise: functional KO, escalation to an administrator possible. |
 | External accounts | `firstname.lastname.ext@domain` (suffix `policy.accounts.external_suffix`) → **never auto-approved**: functional KO *"External accounts are never approved automatically"*, escalation possible, an admin decides. |
 | Monthly directory re-check | Every active license is re-checked against the directory once a month (assignment anniversary, nightly job). Site / BU / GPS changes → flag **Data changed**; would no longer be auto-approved → flag **No longer eligible**. Nothing is removed automatically. See [[Scheduled Jobs]]. |
-| Unused license | No usage for `unused_days` (7) → removed (*Unused*). Last activity = latest of assignment, subscription migration, last usage stored, Google `recentUsageTime` (refreshed by Google within 24 h). |
-| Expiry | Requested duration elapsed → removed (*Expired*). |
+| Unused license | No usage for `unused_days` (7) → removed (*Unused*). Last activity = latest of the database assignment date, the subscription migration date, the last usage stored in the database and Google `recentUsageTime` (refreshed by Google within 24 h). **An order switch restarts the counter of every license** (accepted edge case, see [Purge dates](#purge-dates)). |
+| Expiry | Database expiry date (`expires_at`) reached → removed (*Expired*). The date is set once, when the license is recorded (assignment + requested duration; back-port: see below), and is never recomputed from Google. |
 | Queue | Served by priority (subscription rollover 10 > buffer 5 > normal 0) then FIFO, as soon as a seat is released (event) and every 7 min (job). |
 | Buffer | Google timeouts only (credentials, license). Retried every 7 min, before the queue; abandoned after 30 attempts (request FAILED, visible to admins). A directory outage is not buffered: the request stops. |
 | Subscription | Refreshed every 3 h (+ button for super admins). Each new subscription makes the previous one inoperative: **as soon as a newer active subscription appears** (or the current one becomes inactive), licenses are migrated to it. If the new pool is smaller, users are kept **by most recent usage** (never-used licenses last); the others go first in the queue (priority) and receive an e-mail with their position. |
 | Cloud roles | Removed at every end of license; reconciled with the licenses every 3 h (see [[Google APIs and Permissions]]). |
+
+### Purge dates
+
+**The database is the source of truth of the dates.** The purge (see [[Scheduled Jobs]]) decides with the dates stored in `license_assignments`; Google only contributes the last usage. Reason: when an order (subscription) is replaced, Google re-assigns every license in the new order — its `assignTime` becomes the switch date and its `recentUsageTime` is empty until the user works again — so Google's dates cannot tell how long a user has held a license.
+
+| Date | Source | Used for |
+|---|---|---|
+| `assigned_at` | set when the license is recorded: the assignment time (portal), or the back-port dates below. Never changed by a refresh or an order switch | start of the unused counter, monthly re-check anniversary |
+| `expires_at` | set at the same time: `assigned_at` + requested duration (portal), or the back-port dates below. Never changed afterwards | *Expired* |
+| `migrated_at` | date of the last order switch that moved the license to a new pool | counts as activity (*Unused*) |
+| `last_usage_at` | Google `recentUsageTime`, copied by the subscription refresh, which only moves it forward (an empty or older value from Google never erases it) | *Unused* |
+| Google `recentUsageTime` | read live by the purge, to catch a usage more recent than the last refresh | *Unused* |
+
+Dates of a **back-ported** license, first source available:
+
+| `dates_source` | When | `assigned_at` | `expires_at` | Duration |
+|---|---|---|---|---|
+| `external` | the user has a row in `external_grants` | from the grant | from the grant | from the grant |
+| `google` | no grant, Google reports an assignment time | Google `assignTime` | back-port time + default duration | default |
+| `default` | no grant, no usable Google assignment time | back-port time | back-port time + default duration | default |
+
+**External grants** (`external_grants`: `user_email`, `assigned_at`, `expires_at`, `duration`) are optional reference data for deployments that know, from another system, when each license was really granted — typically when adopting licenses after an order switch, where Google's `assignTime` only shows the switch date. The portal never writes this table: a deployment-specific importer fills it (see [[Data Model]]). **Empty table (the default) = this source is skipped**, back-port behaves as before. A grant whose expiry is already passed is honoured: the license is adopted, then removed as *Expired* by the next purge.
+
+**Accepted edge case — order switch.** The switch date counts as activity: *an order switch restarts the unused counter of every license, because the last usage reported by Google does not survive the switch; without this rule, active users would be removed in bulk right after a switch.* A license that is really unused is therefore removed `unused_days` after the switch at the latest. Expiry dates are not affected by a switch.
 
 ## 3. Administration (admins and super admins)
 
@@ -92,7 +116,7 @@ Directory column: badge of the last monthly re-check (hover = changed fields, re
 | Step | Rule |
 |---|---|
 | Enterprise directory check | first. Technical failure → nothing is back-ported, the deviation stays open (try again). Unknown account, external, GPS code outside the allowlist, status KO → back-ported **and flagged** *not eligible* (inventory filter *Directory check*), administrators decide. |
-| Record | source *back-ported* (`RECONCILED`), `backported_at`, site / BU / GPS code from the directory, Google's assignment time and last usage kept: the **7-day usage rule applies at once, no exception**; expiry = default duration from the back-port. |
+| Record | source *back-ported* (`RECONCILED`), `backported_at`, site / BU / GPS code from the directory, Google's last usage kept: the **7-day usage rule applies at once, no exception**. Dates from the best known source (see [Purge dates](#purge-dates)): the user's **external grant** if there is one, otherwise Google's assignment time with expiry = default duration from the back-port. The source is written to the audit log (`deviation.backport`, detail `dates_source`). |
 | IAM bundle group | the user joins it (best effort, the 3-hourly reconciliation catches up). |
 | User | **no e-mail**. The progress panel shows the path: form steps not done (red), directory result, *Admin validation — back-ported by an administrator*, credentials and license done. |
 
