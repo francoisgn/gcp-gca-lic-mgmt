@@ -39,10 +39,10 @@ output "secrets_to_fill" {
 
 output "gitlab_ci_variables" {
   description = "CI/CD variables to set in the GitLab project (Settings → CI/CD → Variables). None is secret."
-  value = local.cicd == 1 ? {
+  value = local.cicd == 1 ? merge({
     GCP_PROJECT_ID   = var.project_id
     GCP_REGION       = var.region
-    GCP_WIF_PROVIDER = google_iam_workload_identity_pool_provider.gitlab[0].name
+    GCP_WIF_PROVIDER = local.wif_provider
     GCP_DEPLOYER_SA  = google_service_account.deployer[0].email
-  } : null
+  }, local.deployer_tags) : null
 }

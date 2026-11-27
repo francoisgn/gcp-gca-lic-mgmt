@@ -65,12 +65,12 @@ By default the portal is the Cloud Run URL with the built-in IAP (nothing to do)
 
 ```mermaid
 flowchart LR
-  U[Browser] -->|HTTPS, managed certificate| FR[Forwarding rule<br/>global address]
-  FR --> UM{URL map<br/>one path matcher per domain}
-  UM -->|normal| BW[Backend service gcalm-web<br/>IAP + request logs]
-  UM -->|maintenance_* = true| BM[Backend service gcalm-maintenance<br/>IAP + request logs]
-  BW --> W[Cloud Run gcalm-web<br/>ingress: internal + load balancer<br/>IAP off on the service]
-  BM --> M[Cloud Run gcalm-maintenance<br/>APP_MODE=maintenance<br/>no database, no secret, no role]
+  U["Browser"] -->|"HTTPS, managed certificate"| FR["Forwarding rule<br/>global address"]
+  FR --> UM{"URL map<br/>one path matcher per domain"}
+  UM -->|"normal"| BW["Backend service gcalm-web<br/>IAP + request logs"]
+  UM -->|"maintenance variable = true"| BM["Backend service gcalm-maintenance<br/>IAP + request logs"]
+  BW --> W["Cloud Run gcalm-web<br/>ingress: internal + load balancer<br/>IAP off on the service"]
+  BM --> M["Cloud Run gcalm-maintenance<br/>APP_MODE=maintenance<br/>no database, no secret, no role"]
 ```
 
 | Variable | Default | Effect |

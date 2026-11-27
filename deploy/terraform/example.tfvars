@@ -13,6 +13,11 @@ alert_email            = "platform-team@example.com"
 # Keyless CI/CD from GitLab (optional): project allowed to deploy, instance URL.
 gitlab_project_path = "platform/gca-license-portal"
 gitlab_url          = "https://gitlab.example.com"
+# Restrict deliveries to one protected branch (recommended; then tags no longer deploy):
+# deploy_branch = "main"
+# Existing pool shared with other projects, instead of a dedicated one (deploy_branch is then required):
+# wif_pool_name     = "projects/123456789012/locations/global/workloadIdentityPools/gitlab"
+# wif_provider_name = "projects/123456789012/locations/global/workloadIdentityPools/gitlab/providers/gitlab"
 # Custom domain behind an external HTTPS load balancer (optional; default: Cloud Run URL with built-in IAP).
 # enable_load_balancer = true
 # lb_domain            = "gca-licenses.example.com"

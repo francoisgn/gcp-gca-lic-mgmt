@@ -14,6 +14,8 @@
 #   2. Settings → CI/CD → Variables: the 4 values of `terraform output gitlab_ci_variables`
 #      (GCP_PROJECT_ID, GCP_REGION, GCP_WIF_PROVIDER, GCP_DEPLOYER_SA) — none is secret;
 #   3. protect the default branch and the v* tags: Google only trusts tokens of protected refs.
+# With deploy_branch (Terraform) only that branch may deploy: the output also gives
+# GCP_DEPLOY_TAGS=false, which keeps the build and deploy jobs out of tag pipelines.
 # =============================================================================
 
 stages: [lint, test, build, deploy]
@@ -115,7 +117,9 @@ test:
     GCP_ID_TOKEN:
       aud: https://iam.googleapis.com/${GCP_WIF_PROVIDER}
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v/
+    # GCP_DEPLOY_TAGS=false: the deployer is bound to one branch (deploy_branch
+    # in Terraform), tag pipelines only run the checks.
+    - if: $CI_COMMIT_TAG =~ /^v/ && $GCP_DEPLOY_TAGS != "false"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 build:image:
@@ -149,7 +153,7 @@ deploy:
     name: production
   interruptible: false # never cancel a rollout half-way
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_TAG =~ /^v/ && $GCP_DEPLOY_TAGS != "false"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
       allow_failure: true

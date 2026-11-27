@@ -9,14 +9,38 @@
 # The deployer pushes images and rolls them out to Cloud Run; it cannot
 # change the infrastructure (terraform apply stays a reviewed, manual step).
 # Created only when var.gitlab_project_path is set.
+#
+# Pool: a dedicated pool and provider are created by default. An existing
+# pool shared with other projects can be used instead (var.wif_pool_name,
+# var.wif_provider_name): nothing is created in it.
+#
+# Who may deploy: by default every pipeline of the project accepted by the
+# dedicated provider (protected branches and tags). With var.deploy_branch
+# the deployer is bound to ONE subject — the pipelines of that branch only:
+#   project_path:<group/project>:ref_type:branch:ref:<deploy_branch>
+# Required with a shared pool, whose provider conditions are not managed
+# here: a binding on the project path alone would let any ref the provider
+# accepts deploy. Trade-off: tag pipelines can no longer deploy.
 # =============================================================================
 
 locals {
   cicd = var.gitlab_project_path != "" ? 1 : 0
+  # Dedicated pool and provider: only when no existing pool is given.
+  cicd_dedicated_pool = var.wif_pool_name == "" ? local.cicd : 0
+
+  wif_pool     = var.wif_pool_name != "" ? var.wif_pool_name : try(google_iam_workload_identity_pool.gitlab[0].name, "")
+  wif_provider = var.wif_pool_name != "" ? var.wif_provider_name : try(google_iam_workload_identity_pool_provider.gitlab[0].name, "")
+
+  # One branch (GitLab id_token "sub", mapped to google.subject by the
+  # provider) or, without deploy_branch, every pipeline of the project.
+  deployer_subject   = "project_path:${var.gitlab_project_path}:ref_type:branch:ref:${var.deploy_branch}"
+  deployer_principal = var.deploy_branch != "" ? "principal://iam.googleapis.com/${local.wif_pool}/subject/${local.deployer_subject}" : "principalSet://iam.googleapis.com/${local.wif_pool}/attribute.project_path/${var.gitlab_project_path}"
+  # CI variable switching the tag deliveries off when only one branch may deploy.
+  deployer_tags = var.deploy_branch != "" ? { GCP_DEPLOY_TAGS = "false" } : {}
 }
 
 resource "google_iam_workload_identity_pool" "gitlab" {
-  count                     = local.cicd
+  count                     = local.cicd_dedicated_pool
   workload_identity_pool_id = "gitlab"
   display_name              = "GitLab CI/CD"
   description               = "Pipelines of ${var.gitlab_project_path}"
@@ -24,7 +48,7 @@ resource "google_iam_workload_identity_pool" "gitlab" {
 }
 
 resource "google_iam_workload_identity_pool_provider" "gitlab" {
-  count                              = local.cicd
+  count                              = local.cicd_dedicated_pool
   workload_identity_pool_id          = google_iam_workload_identity_pool.gitlab[0].workload_identity_pool_id
   workload_identity_pool_provider_id = "gitlab"
   display_name                       = "GitLab"
@@ -50,12 +74,19 @@ resource "google_service_account" "deployer" {
   display_name = "GCA license portal — CI/CD deployer (GitLab, keyless)"
 }
 
-# GitLab pipelines of the project may act as the deployer.
+# GitLab pipelines of the project (of one branch with deploy_branch) may act
+# as the deployer.
 resource "google_service_account_iam_member" "gitlab_impersonates_deployer" {
   count              = local.cicd
   service_account_id = google_service_account.deployer[0].name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.gitlab[0].name}/attribute.project_path/${var.gitlab_project_path}"
+  member             = local.deployer_principal
+  lifecycle {
+    precondition {
+      condition     = var.wif_pool_name == "" || (var.deploy_branch != "" && var.wif_provider_name != "")
+      error_message = "With an existing pool (wif_pool_name), wif_provider_name and deploy_branch are required: the deployer must be bound to one branch subject."
+    }
+  }
 }
 
 # Push images to the portal repository only.

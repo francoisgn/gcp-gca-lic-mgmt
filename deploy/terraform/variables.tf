@@ -127,3 +127,33 @@ variable "maintenance_retry_after" {
   type        = string
   default     = ""
 }
+
+variable "deploy_branch" {
+  description = "Only pipelines of this branch may deploy (the deployer is bound to the subject project_path:<gitlab_project_path>:ref_type:branch:ref:<deploy_branch>); it must be a protected branch, e.g. main. Tag pipelines can then no longer deploy. Empty: every pipeline of the project accepted by the dedicated provider (protected branches and tags). Required with wif_pool_name."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[^*[:space:]]*$", var.deploy_branch))
+    error_message = "deploy_branch is one exact branch name (no wildcard, no space)."
+  }
+}
+
+variable "wif_pool_name" {
+  description = "Existing workload identity pool to use instead of creating a dedicated one, e.g. a pool shared by several projects: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID. Its provider must map google.subject to the GitLab id_token sub claim. Empty: a dedicated pool and provider are created."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.wif_pool_name == "" || can(regex("^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+$", var.wif_pool_name))
+    error_message = "wif_pool_name must look like projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID."
+  }
+}
+
+variable "wif_provider_name" {
+  description = "Provider of the existing pool (wif_pool_name) trusting the GitLab instance: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID. Only used for the GCP_WIF_PROVIDER CI variable (audience of the id_token)."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.wif_provider_name == "" || can(regex("^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$", var.wif_provider_name))
+    error_message = "wif_provider_name must look like projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID."
+  }
+}

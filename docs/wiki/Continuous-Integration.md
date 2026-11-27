@@ -92,6 +92,24 @@ GitLab job ── id_token (aud = WIF provider) ──▶ Google STS ──▶ f
 
 `scripts/ci/gcp-token.sh` does the two exchanges with `curl`. Google accepts the token only if it comes from **the configured GitLab project** and a **protected branch or tag** (attribute condition of the provider, `deploy/terraform/cicd.tf`).
 
+**Who may deploy.** Two Terraform settings, both optional:
+
+| Setting | Default (empty) | When set |
+|---|---|---|
+| `deploy_branch` | the deployer is bound to the project path: every pipeline accepted by the provider (protected branches and tags of the project) | the deployer is bound to **one subject**, `principal://iam.googleapis.com/<pool>/subject/project_path:<group/project>:ref_type:branch:ref:<deploy_branch>` — pipelines of that branch only. The branch must be protected. **Trade-off: tag pipelines can no longer deploy**; `terraform output gitlab_ci_variables` then includes `GCP_DEPLOY_TAGS=false`, which removes the build and deploy jobs from tag pipelines (release from the branch, tag afterwards) |
+| `wif_pool_name` + `wif_provider_name` | a dedicated pool and provider are created in the portal project, restricted to this GitLab project and protected refs | an **existing pool** is used (for instance one shared by several projects and managed elsewhere); nothing is created in it. `deploy_branch` is then **required** |
+
+Why one subject with a shared pool: the conditions of a shared provider are not under the control of this configuration and may admit other refs of the project (unprotected branches, merge request pipelines). A binding on `attribute.project_path` alone would let all of them act as the deployer; the subject binding does not depend on the provider's conditions. The provider must map `google.subject` to the `sub` claim of the GitLab token (`project_path:<group/project>:ref_type:<type>:ref:<name>`), which is the usual mapping. The pipeline builds and deploys from the default branch of the GitLab project: set `deploy_branch` to that branch.
+
+```mermaid
+flowchart LR
+  J["GitLab job<br/>id_token sub = project_path:group/project:ref_type:branch:ref:main"] --> P["Workload identity pool<br/>dedicated or shared"]
+  P -->|"subject of deploy_branch"| D["gcalm-deployer"]
+  P -.->|"other branches, tags, other projects: no binding"| X["denied"]
+  D --> AR["Artifact Registry push"]
+  D --> CR["Cloud Run rollout"]
+```
+
 | The deployer can | The deployer cannot |
 |---|---|
 | 🟢 push images to the `gcalm` Artifact Registry repository | 🔴 change IAM, Cloud SQL, secrets, the scheduler or any other infrastructure |
@@ -102,8 +120,9 @@ GitLab job ── id_token (aud = WIF provider) ──▶ Google STS ──▶ f
 | # | Where | What |
 |---|---|---|
 | 1 | `prod.tfvars` | `gitlab_project_path = "group/project"`, `gitlab_url = "https://gitlab.example.com"`; if Google cannot reach the GitLab instance, `gitlab_jwks_json` = content of `<gitlab_url>/oauth/discovery/keys` |
+| 1b | `prod.tfvars` (optional) | `deploy_branch = "main"` to let one protected branch deploy; `wif_pool_name` / `wif_provider_name` to use an existing pool (see *Who may deploy*) |
 | 2 | admin workstation | `terraform apply` → `terraform output gitlab_ci_variables` |
-| 3 | GitLab → *Settings → CI/CD → Variables* | `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA` (none is secret; mark them *protected*) |
+| 3 | GitLab → *Settings → CI/CD → Variables* | `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`, and `GCP_DEPLOY_TAGS` when present (none is secret; mark them *protected*) |
 | 4 | GitLab → *Settings → Repository* | protect the default branch and the tags `v*` |
 | 5 | runners without Internet | override `GO_IMAGE`, `DOCKER_IMAGE`, `GCLOUD_IMAGE`… with the internal mirror; set `GOPROXY` for the image build |
 
