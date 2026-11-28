@@ -48,7 +48,7 @@ buffer_max_attempts: 5
 questions:
   - {id: use_case, label: "Main use case", type: select, required: true, options: [Dev, Data]}
   - {id: justification, label: "Business justification", type: textarea, required: true, min_length: 10}
-links: {training: "https://learning.example.com/gca"}
+links: {training: "https://learning.portal.test/gca"}
 `
 
 // Env is a wired test environment.
@@ -62,6 +62,8 @@ type Env struct {
 	Clock  *Clock
 	Roles  *roles.Roles
 	Policy *policy.Policy
+
+	deps service.Deps // as given to Svc (see ShadowService)
 }
 
 // UXTimeout is the user-flow budget of the test environment (credentials +
@@ -89,7 +91,7 @@ func New(t *testing.T, seats int, opts ...Option) *Env {
 	}
 	if _, err := db.Pool.Exec(ctx, `TRUNCATE subscriptions, license_requests, license_assignments, queue_entries,
 		buffer_entries, deviations, api_calls, daily_stats, feedback, audit_log, job_runs, allowed_gps_codes,
-		notifications RESTART IDENTITY CASCADE`); err != nil {
+		notifications, external_grants RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 
@@ -127,14 +129,15 @@ func New(t *testing.T, seats int, opts ...Option) *Env {
 	clock := &Clock{}
 	mails := &CaptureMailer{}
 	creds := &gcp.FakeCredentials{}
-	svc := service.New(service.Deps{
+	deps := service.Deps{
 		Cfg: cfg, DB: db, Roles: rl, Policy: pol, Recorder: rec, Fake: fake,
 		Licensing:   gcp.InstrumentLicensing(fake, rec),
 		Credentials: gcp.InstrumentCredentials(creds, rec),
 		Directory:   directory.Instrument(&directory.Simulator{}, rec),
 		Mailer:      mails, Mails: renderer, Tracker: tracker.Log{},
 		Now: clock.Now,
-	})
+	}
+	svc := service.New(deps)
 	if _, err := svc.RefreshSubscriptions(ctx); err != nil {
 		t.Fatalf("initial refresh: %v", err)
 	}
@@ -142,7 +145,18 @@ func New(t *testing.T, seats int, opts ...Option) *Env {
 	if _, err := db.AddGPSCodes(ctx, directory.SimulatorGPSCodes, "test", "super.admin@example.com"); err != nil {
 		t.Fatalf("gps allowlist: %v", err)
 	}
-	return &Env{Cfg: cfg, DB: db, Svc: svc, Fake: fake, Creds: creds, Mails: mails, Clock: clock, Roles: rl, Policy: pol}
+	return &Env{Cfg: cfg, DB: db, Svc: svc, Fake: fake, Creds: creds, Mails: mails, Clock: clock, Roles: rl, Policy: pol, deps: deps}
+}
+
+// ShadowService returns a second service on the same database, fake Google
+// and clock, running in read-only shadow mode: tests build a state with
+// e.Svc (or with the fake, playing the other tool), then observe it.
+func (e *Env) ShadowService() *service.Service {
+	cfg := *e.Cfg
+	cfg.ReadOnlyShadow = true
+	d := e.deps
+	d.Cfg = &cfg
+	return service.New(d)
 }
 
 // User returns the identity of an e-mail with its role.

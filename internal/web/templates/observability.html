@@ -197,12 +197,12 @@
 
   {{/* --- Subscriptions history -------------------------------------------- */}}
   <section class="section">
-    <div class="section__head"><div><h2>Subscriptions history</h2></div></div>
+    <div class="section__head"><div><h2>Subscriptions history</h2><p>Every Gemini Code Assist order seen on the billing account. An ended or cancelled order keeps the last seat count read while it was active.</p></div></div>
     <div class="table-wrap"><table>
       <thead><tr><th>Order</th><th>State</th><th>Start</th><th>End</th><th class="num">Seats</th><th>Replaced by</th></tr></thead>
       <tbody>{{range $s.Subscriptions}}<tr><td class="mono">{{shortID .ID}}{{if .IsCurrent}} <span class="badge badge--accent">current</span>{{end}}<span class="sub">{{.DisplayName}}</span></td>
-        <td>{{if eq .State "ACTIVE"}}<span class="badge badge--ok">Active</span>{{else}}<span class="badge badge--plain">Inactive</span>{{end}}</td>
-        <td>{{date .StartTime}}</td><td>{{date .EndTime}}</td><td class="num">{{.SeatsTotal}}</td><td class="mono">{{with .ReplacedBy}}{{shortID .}}{{end}}</td></tr>{{end}}</tbody>
+        <td>{{if eq .State "ACTIVE"}}<span class="badge badge--ok">Active</span>{{else}}{{if .Cancelled}}<span class="badge badge--plain">Cancelled</span>{{else}}<span class="badge badge--plain">Inactive</span>{{end}}{{end}}</td>
+        <td>{{date .StartTime}}</td><td>{{date .EndTime}}</td><td class="num">{{.SeatsLastKnown}}{{if and (ne .State "ACTIVE") .SeatsKnownAt}}<span class="sub">last known, {{date .SeatsKnownAt}}</span>{{end}}</td><td class="mono">{{with .ReplacedBy}}{{shortID .}}{{end}}</td></tr>{{end}}</tbody>
     </table></div>
   </section>
 </div>

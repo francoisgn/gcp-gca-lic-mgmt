@@ -3,6 +3,7 @@ package gcp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -90,22 +91,37 @@ func (p *Procurement) ListOrders(ctx context.Context) ([]Order, error) {
 	return out, nil
 }
 
-// toOrder flattens an order: the subscription window is taken from the
-// first non-cancelled line item that carries one.
+// toOrder flattens an order. The product is identified by the offer of its
+// line items (LineItemInfo.offer, the only product reference the API returns:
+// "services/{service}/standardOffers/{offer}" or
+// "billingAccounts/{billing_account}/offers/{offer}"). The subscription
+// window is taken from the first non-cancelled line item that carries one;
+// an order whose line items are all cancelled keeps the offers and the window
+// of its cancelled line items, so it is still recognised and dated in the
+// subscriptions history.
 func toOrder(o *procurementpb.Order) Order {
 	out := Order{Name: o.GetName(), DisplayName: o.GetDisplayName(), Cancelled: len(o.GetLineItems()) == 0}
 	if o.GetCreateTime() != nil {
 		out.CreateTime = o.GetCreateTime().AsTime()
 	}
-	for _, li := range o.GetLineItems() {
-		info := li.GetLineItemInfo()
-		if info == nil {
-			continue
-		}
-		if out.Offer == "" {
-			out.Offer = info.GetOffer()
-		}
-		if sub := info.GetSubscription(); sub != nil {
+	dated := false
+	for _, items := range [][]*procurementpb.LineItem{o.GetLineItems(), o.GetCancelledLineItems()} {
+		for _, li := range items {
+			info := li.GetLineItemInfo()
+			if info == nil {
+				continue
+			}
+			if offer := info.GetOffer(); offer != "" && !slices.Contains(out.Offers, offer) {
+				out.Offers = append(out.Offers, offer)
+			}
+			sub := info.GetSubscription()
+			if sub == nil || dated {
+				continue
+			}
+			dated = true
+			if info.GetOffer() != "" {
+				out.Offer = info.GetOffer()
+			}
 			if sub.GetStartTime() != nil {
 				t := sub.GetStartTime().AsTime()
 				out.Start = &t
@@ -115,8 +131,10 @@ func toOrder(o *procurementpb.Order) Order {
 				out.End = &t
 			}
 			out.AutoRenew = sub.GetAutoRenewalEnabled()
-			break
 		}
+	}
+	if out.Offer == "" && len(out.Offers) > 0 {
+		out.Offer = out.Offers[0]
 	}
 	return out
 }

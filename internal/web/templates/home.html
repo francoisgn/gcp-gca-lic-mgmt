@@ -190,7 +190,9 @@
         <span class="alert__icon">{{icon "book"}}</span>
         <div><div class="alert__title">Training required</div>
           <p>Complete the training first, then come back and answer “Yes”.</p>
-          <a class="btn btn--sm btn--secondary" href="{{$p.Links.Training}}" target="_blank" rel="noopener">{{icon "link"}} Open the training</a></div>
+          {{- with $p.Links.Training}}
+          <a class="btn btn--sm btn--secondary" href="{{.}}" target="_blank" rel="noopener">{{icon "link"}} Open the training</a>
+          {{- end}}</div>
       </div>
     </fieldset>
 

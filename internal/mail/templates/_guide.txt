@@ -1,0 +1,6 @@
+{{/* Footer of every user e-mail: link to the user guide, when set. The
+     calling templates invoke "user_guide" with a left trim marker, so that no
+     blank line is left when the link is empty. */ -}}
+{{define "user_guide"}}{{with .Links.UserGuide}}
+
+Please refer to the user guide for requirements, expiry rules, escalation contacts and IDE configuration: {{.}}{{end}}{{end}}

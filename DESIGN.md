@@ -136,7 +136,7 @@ Scale: `12 · 13 · 15 (base) · 18 · 24 · 32 · 44` px (`--fs-xs` … `--fs-3
 
 | Component | Class | Rules |
 |---|---|---|
-| Top bar | `.topbar` | Sticky, 64 px, crust @ 72 % + 14 px backdrop blur. Navigation pills; active = surface-2 + inner hairline. |
+| Top bar | `.topbar` | Sticky, 64 px, crust @ 72 % + 14 px backdrop blur. Navigation pills; active = surface-2 + inner hairline. Optional guide entries (*Help*, *Admin guide*) are plain pills at the end of the navigation; `.topbar--guides` (set when one is shown) keeps the entries on one line and folds the secondary labels, then the navigation row, earlier. |
 | Pool counter | `.pool` | Pill with a 72 px gradient bar and `assigned / total` in mono. ≥ 90 % → orange→red bar; full → red border and bar; unknown → grey. Visible to everyone. |
 | Card | `.card` | Mantle→base vertical gradient, 1 px border, `--r-lg`. `.card--accent` adds a gradient hairline border (main card of a page only). |
 | Status line | `.status-hero` | 14 px glowing dot (RAG) + H2 + one muted sentence. First element of the subscription card. |

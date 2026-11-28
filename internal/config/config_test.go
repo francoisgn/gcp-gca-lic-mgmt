@@ -50,3 +50,16 @@ func TestMissingDirectoryKeyRejected(t *testing.T) {
 		t.Fatal("http directory without key accepted")
 	}
 }
+
+// The read-only shadow mode is off unless asked for.
+func TestReadOnlyShadowDefault(t *testing.T) {
+	t.Setenv("APP_ENV", "dev")
+	t.Setenv("SETTINGS_FILE", "../../config/settings.dev.yaml")
+	if c, err := Load(); err != nil || c.ReadOnlyShadow {
+		t.Fatalf("default: shadow=%v err=%v", c != nil && c.ReadOnlyShadow, err)
+	}
+	t.Setenv("GCP_READ_ONLY_SHADOW", "true")
+	if c, err := Load(); err != nil || !c.ReadOnlyShadow {
+		t.Fatalf("GCP_READ_ONLY_SHADOW=true: shadow=%v err=%v", c != nil && c.ReadOnlyShadow, err)
+	}
+}

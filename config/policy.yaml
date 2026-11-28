@@ -88,10 +88,15 @@ questions:
     min_length: 20
     max_length: 1000
 
-# Links displayed in the UI and in e-mails.
+# Links displayed in the UI and in e-mails. Every link is optional: an empty
+# link is not rendered (no button, no sentence, no menu entry). A non-empty
+# link must be an absolute https URL and must not point to a placeholder
+# domain (example.com / .org / .net): the portal refuses to start otherwise.
 links:
-  training: "https://learning.example.com/gemini-code-assist"
-  ai_usage_training: "https://learning.example.com/responsible-ai"
+  training: ""            # Gemini Code Assist training ("Open the training" button of the form)
+  ai_usage_training: ""   # company AI usage training (usage rules, confirmation e-mail)
   vscode_guide: "https://developers.google.com/gemini-code-assist/docs/set-up-gemini"
-  usage_policy: "https://intranet.example.com/policies/generative-ai"
-  support: "https://support.example.com/gca"
+  usage_policy: ""        # generative-AI usage policy (usage rules, confirmation e-mail)
+  support: ""
+  user_guide: ""          # footer of every user e-mail + "Help" entry of the top bar
+  admin_guide: ""         # administrators only: top bar + escalation e-mail

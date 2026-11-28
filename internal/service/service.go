@@ -58,6 +58,14 @@ func New(d Deps) *Service {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
+	if d.Cfg.ReadOnlyShadow {
+		// Wrapped here, not by the callers of New, so that no wiring (the
+		// binary, the tests, a future command) can enable the mode and forget
+		// the guard.
+		slog.Warn("read-only shadow mode: writes to Google (licenses, IAM bundle group) are logged, audited and skipped")
+		d.Licensing = gcp.ShadowLicensing(d.Licensing, shadowHook(d.DB))
+		d.Credentials = gcp.ShadowCredentials(d.Credentials, shadowHook(d.DB))
+	}
 	s := &Service{Deps: d, queueKick: make(chan struct{}, 1)}
 	s.pool = &poolCache{s: s, ttl: d.Cfg.PoolCacheTTL}
 	return s

@@ -27,8 +27,17 @@
     </form>
   </div>
 {{- end}}
+{{- if and .Shadow .User.Role.IsAdmin}}
+  {{/* Read-only shadow mode (GCP_READ_ONLY_SHADOW): administrators only. */}}
+  <div class="shadowbar" role="status">
+    <div class="container shadowbar__inner">
+      <span class="badge badge--warn">Shadow mode</span>
+      <span class="text-muted">Read-only: the portal observes Google. License and IAM group changes are logged, audited (<span class="mono">shadow_skip</span>) and <strong>not sent to Google</strong>.</span>
+    </div>
+  </div>
+{{- end}}
 
-  <header class="topbar">
+  <header class="topbar{{if or .Links.UserGuide (and .User.Role.IsAdmin .Links.AdminGuide)}} topbar--guides{{end}}">
     <div class="container topbar__inner">
       <a class="brand" href="/" aria-label="Gemini Code Assist licenses — home">
         <img class="brand__logo" src="/static/img/gemini-sparkle.svg" alt="">
@@ -41,6 +50,13 @@
         <a href="/observability" {{if eq .Nav "observability"}}aria-current="page"{{end}}>Observability</a>
         {{- end}}
         <a href="/feedback" {{if eq .Nav "feedback"}}aria-current="page"{{end}}>Feedback</a>
+        {{- /* Guides: external links, rendered only when set in policy.yaml. */}}
+        {{- if .Links.UserGuide}}
+        <a href="{{.Links.UserGuide}}" target="_blank" rel="noopener">Help</a>
+        {{- end}}
+        {{- if and .User.Role.IsAdmin .Links.AdminGuide}}
+        <a href="{{.Links.AdminGuide}}" target="_blank" rel="noopener">Admin guide</a>
+        {{- end}}
       </nav>
       <div class="topbar__spacer"></div>
       {{- with .Counter}}

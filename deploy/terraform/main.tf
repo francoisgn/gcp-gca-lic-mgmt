@@ -2,6 +2,8 @@
 # Gemini Code Assist license portal — Google Cloud infrastructure
 #
 #   Cloud Run "gcalm-web"    portal, behind Identity-Aware Proxy (Google SSO)
+#   HTTPS load balancer      optional custom domain, single IAP, request logs,
+#                            maintenance pages (lb.tf, enable_load_balancer)
 #   Cloud Run jobs "gcalm-*" scheduled jobs, executed by Cloud Scheduler only
 #   Cloud SQL PostgreSQL 16  state (requests, queue, buffer, KPIs)
 #   Cloud Scheduler          buffer-retry, queue, subscription-refresh, purge,
@@ -34,11 +36,11 @@ locals {
   web_name = "gcalm-web"
   # Deterministic Cloud Run URL (https://SERVICE-PROJECT_NUMBER.REGION.run.app).
   web_url  = "https://${local.web_name}-${data.google_project.portal.number}.${var.region}.run.app"
-  base_url = var.base_url != "" ? var.base_url : local.web_url
+  base_url = var.base_url != "" ? var.base_url : (var.enable_load_balancer && var.lb_domain != "" ? "https://${var.lb_domain}" : local.web_url)
 }
 
 resource "google_project_service" "apis" {
-  for_each           = toset(local.apis)
+  for_each           = toset(concat(local.apis, var.enable_load_balancer ? ["compute.googleapis.com"] : []))
   service            = each.value
   disable_on_destroy = false
 }

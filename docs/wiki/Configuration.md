@@ -85,13 +85,34 @@ notifications:                    # false = e-mail not sent (still journaled as 
   request_escalated: true
   admin_new_escalation: true
   # … see the Notifications page
+
+links:                            # every link is optional: empty = not rendered
+  training: ""                    # "Open the training" button of the form (step 2)
+  ai_usage_training: ""           # usage rules (landing page) and confirmation e-mail
+  vscode_guide: "https://developers.google.com/gemini-code-assist/docs/set-up-gemini"
+  usage_policy: ""                # usage rules (landing page) and confirmation e-mail
+  support: ""
+  user_guide: ""                  # "Help" entry of the top bar + footer of every user e-mail
+  admin_guide: ""                 # administrators only: top bar entry + escalation e-mail
 ```
+
+#### Links
+
+| Rule | Detail |
+|---|---|
+| Optional | An empty (or missing) link renders **nothing**: no menu entry, no button, no empty `href`; a sentence that carried a link keeps its wording without it; text e-mails keep no blank line. |
+| Validated at start-up | A non-empty link must be an **absolute `https` URL**. |
+| No placeholder | A link whose host is `example.com`, `example.org`, `example.net` or one of their subdomains is refused: a sample value that was never replaced must not reach users. |
+| Failure mode | The policy is rejected: the process **refuses to start** (web, worker and jobs) with a message naming the key, e.g. `links.support: "https://support.example.com/gca" points to the placeholder domain example.com; set the real URL or leave the link empty`. The repository test that loads `config/policy.yaml` fails the same way, so CI catches it before a deployment. |
+
+The shipped `config/policy.yaml` therefore contains empty values for the organization-specific links: fill them in for your organization.
 
 ## Environment variables
 
 | Variable | Default | Description |
 |---|---|---|
 | `APP_MODE` | `all` | `web` (portal), `worker` (HTTP job endpoints, alternative to Cloud Run jobs), `all` (dev). Cloud Run jobs run `gcalm job <name>` (one run, then exit). |
+| `MAINTENANCE_PORTAL_HOSTS` / `MAINTENANCE_UMBRELLA_HOSTS` / `MAINTENANCE_RETRY_AFTER` | — / — / `1h` | only with `APP_MODE=maintenance`: the process serves HTTP 503 + `Retry-After` on every path (`/healthz` answers 200) and reads **nothing else** — no database, no secret, no settings file. Comma-separated host names showing the license portal page / the umbrella portal page (any other host: generic page); `Retry-After` as a duration. See [[Deployment]] |
 | `APP_ENV` | `dev` | `prod` forbids dev authentication and demo data, selects `settings.yaml` |
 | `SETTINGS_FILE` | see above | integration settings file |
 | `ROLES_FILE` / `POLICY_FILE` | `config/…` | |
@@ -101,12 +122,14 @@ notifications:                    # false = e-mail not sent (still journaled as 
 | `DATABASE_URL` | local | PostgreSQL DSN (Cloud Run: unix socket `/cloudsql/...`) — **secret** |
 | `AUTH_MODE` | `dev` | `iap` in production |
 | `IAP_AUDIENCE` | | `/projects/NUMBER/locations/REGION/services/gcalm-web` |
+| `IAP_AUDIENCE` (list) | | several comma-separated audiences are accepted, e.g. the load balancer backend `/projects/NUMBER/global/backendServices/ID` and the Cloud Run service while IAP moves from one to the other |
 | `DEV_DEFAULT_USER` | `jane.doe@example.com` | identity when no dev cookie |
 | `GOOGLE_MODE` | `fake` | `real` = Procurement API |
 | `BILLING_ACCOUNT_ID` | | billing account holding the orders |
 | `QUOTA_PROJECT` | | project billed for API quota |
-| `GCA_ORDER_MATCH` | `(?i)gemini\|code ?assist\|cloudaicompanion` | regex identifying GCA orders (offer + display name) |
-| `GCA_ORDER_IDS` | | explicit comma-separated order IDs (bypass the regex) |
+| `GCA_ORDER_MATCH` | `(?i)gemini\|code ?assist\|cloudaicompanion` | Gemini Code Assist orders are detected at runtime from what the Procurement API returns for each order: the regex is matched against the **offers of its line items** (cancelled ones included) and its display name. Other products of the billing account are ignored; no list of orders is needed. Override it when your offers are named differently |
+| `GCA_ORDER_IDS` | | override: explicit comma-separated order IDs (only these orders are read, the regex is not used) |
+| `GCP_READ_ONLY_SHADOW` | `false` | read-only shadow mode: reads go to Google, every write (license assign / unassign, IAM bundle group grant / revoke) is logged, audited (`shadow_skip`) and skipped. Terraform: `read_only_shadow`. See [[Functional Specification]], *Read-only shadow mode* |
 | `GCA_PROJECT_ID` | | project users select in the IDE (e-mail) |
 | `CREDENTIALS_MODE` | `fake` | `group` (Cloud Identity), `none` (roles granted elsewhere) |
 | `CREDENTIALS_GROUP` | | e-mail of the IAM bundle group |

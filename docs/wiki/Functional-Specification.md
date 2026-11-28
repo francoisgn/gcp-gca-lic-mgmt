@@ -1,6 +1,6 @@
 # Functional specification
 
-UI language: **English only**. Every page shows the top bar: logo, navigation (*My license*, *Feedback*; *Admin* and *Observability* for admins), **pool counter** `assigned / total` (Google counters, visible to everyone) and the user.
+UI language: **English only**. Every page shows the top bar: logo, navigation (*My license*, *Feedback*; *Admin* and *Observability* for admins), **pool counter** `assigned / total` (Google counters, visible to everyone) and the user. Two optional entries open external guides in a new tab when their link is set in `policy.yaml` (`links`): **Help** (user guide, everyone) and **Admin guide** (admins only). An empty link shows no entry — see [[Configuration]].
 
 ## 1. Landing page
 
@@ -13,7 +13,7 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 | # | Spec ref | Step | Turns green when | Other states |
 |---|---|---|---|---|
 | 1 | a | Identity | "This is me" clicked (e-mail from SSO) | — |
-| 2 | b | Gemini Code Assist training | "Yes, I completed it" | 🔴 "Not yet" → link to the training, process blocked |
+| 2 | b | Gemini Code Assist training | "Yes, I completed it" | 🔴 "Not yet" → link to the training (when `links.training` is set), process blocked |
 | 3 | c | Duration | 7 days · 1 month · 3 months · 6 months · 1 year | — |
 | 4 | d | Usage details | every question valid (questions from `policy.yaml`, each answer unlocks the next) | — |
 | 5 | W | Directory validation | account OK + eligible GPS code | 🔴 functional KO · 🟠 directory timeout (buffer) |
@@ -49,7 +49,7 @@ When the user has no active license, a **Previous licenses** table shows each fo
    - Google too slow → 🟠 buffer, *come back in ~10 minutes* (the seat stays reserved).
 
 ### Confirmation e-mail (step 9)
-Request date, assignment date, planned end · how to set up Gemini Code Assist in VS Code (extension, sign-in, project) · **command-line usage forbidden (Gemini CLI or any terminal / agent tool)** · link to the company AI usage training · reminder of the 7-day rule.
+Request date, assignment date, planned end · how to set up Gemini Code Assist in VS Code (extension, sign-in, project) · **command-line usage forbidden (Gemini CLI or any terminal / agent tool)** · link to the company AI usage training · reminder of the 7-day rule · footer pointing to the user guide. Each link appears only when it is set in `policy.yaml`.
 
 ## 2. Automatic rules
 
@@ -58,12 +58,67 @@ Request date, assignment date, planned end · how to set up Gemini Code Assist i
 | Auto-approval | User e-mail → directory lookup → GPS code → **GPS code in the allowlist table** (Admin → GPS codes) ⇒ approved. Also required: internal account, training ✓, directory account status `OK`, GPS code format (`policy.eligibility`), business unit allowed (optional list). Otherwise: functional KO, escalation to an administrator possible. |
 | External accounts | `firstname.lastname.ext@domain` (suffix `policy.accounts.external_suffix`) → **never auto-approved**: functional KO *"External accounts are never approved automatically"*, escalation possible, an admin decides. |
 | Monthly directory re-check | Every active license is re-checked against the directory once a month (assignment anniversary, nightly job). Site / BU / GPS changes → flag **Data changed**; would no longer be auto-approved → flag **No longer eligible**. Nothing is removed automatically. See [[Scheduled Jobs]]. |
-| Unused license | No usage for `unused_days` (7) → removed (*Unused*). Last activity = latest of assignment, subscription migration, last usage stored, Google `recentUsageTime` (refreshed by Google within 24 h). |
-| Expiry | Requested duration elapsed → removed (*Expired*). |
+| Unused license | No usage for `unused_days` (7) → removed (*Unused*). Last activity = latest of the database assignment date, the subscription migration date, the last usage stored in the database and Google `recentUsageTime` (refreshed by Google within 24 h). **An order switch restarts the counter of every license** (accepted edge case, see [Purge dates](#purge-dates)). |
+| Expiry | Database expiry date (`expires_at`) reached → removed (*Expired*). The date is set once, when the license is recorded (assignment + requested duration; back-port: see below), and is never recomputed from Google. |
 | Queue | Served by priority (subscription rollover 10 > buffer 5 > normal 0) then FIFO, as soon as a seat is released (event) and every 7 min (job). |
 | Buffer | Google timeouts only (credentials, license). Retried every 7 min, before the queue; abandoned after 30 attempts (request FAILED, visible to admins). A directory outage is not buffered: the request stops. |
 | Subscription | Refreshed every 3 h (+ button for super admins). Each new subscription makes the previous one inoperative: **as soon as a newer active subscription appears** (or the current one becomes inactive), licenses are migrated to it. If the new pool is smaller, users are kept **by most recent usage** (never-used licenses last); the others go first in the queue (priority) and receive an e-mail with their position. |
 | Cloud roles | Removed at every end of license; reconciled with the licenses every 3 h (see [[Google APIs and Permissions]]). |
+
+### Purge dates
+
+**The database is the source of truth of the dates.** The purge (see [[Scheduled Jobs]]) decides with the dates stored in `license_assignments`; Google only contributes the last usage. Reason: when an order (subscription) is replaced, Google re-assigns every license in the new order — its `assignTime` becomes the switch date and its `recentUsageTime` is empty until the user works again — so Google's dates cannot tell how long a user has held a license.
+
+| Date | Source | Used for |
+|---|---|---|
+| `assigned_at` | set when the license is recorded: the assignment time (portal), or the back-port dates below. Never changed by a refresh or an order switch | start of the unused counter, monthly re-check anniversary |
+| `expires_at` | set at the same time: `assigned_at` + requested duration (portal), or the back-port dates below. Never changed afterwards | *Expired* |
+| `migrated_at` | date of the last order switch that moved the license to a new pool | counts as activity (*Unused*) |
+| `last_usage_at` | Google `recentUsageTime`, copied by the subscription refresh, which only moves it forward (an empty or older value from Google never erases it) | *Unused* |
+| Google `recentUsageTime` | read live by the purge, to catch a usage more recent than the last refresh | *Unused* |
+
+Dates of a **back-ported** license, first source available:
+
+| `dates_source` | When | `assigned_at` | `expires_at` | Duration |
+|---|---|---|---|---|
+| `external` | the user has a row in `external_grants` | from the grant | from the grant | from the grant |
+| `google` | no grant, Google reports an assignment time | Google `assignTime` | back-port time + default duration | default |
+| `default` | no grant, no usable Google assignment time | back-port time | back-port time + default duration | default |
+
+**External grants** (`external_grants`: `user_email`, `assigned_at`, `expires_at`, `duration`) are optional reference data for deployments that know, from another system, when each license was really granted — typically when adopting licenses after an order switch, where Google's `assignTime` only shows the switch date. The portal never writes this table: a deployment-specific importer fills it (see [[Data Model]]). **Empty table (the default) = this source is skipped**, back-port behaves as before. A grant whose expiry is already passed is honoured: the license is adopted, then removed as *Expired* by the next purge.
+
+**Accepted edge case — order switch.** The switch date counts as activity: *an order switch restarts the unused counter of every license, because the last usage reported by Google does not survive the switch; without this rule, active users would be removed in bulk right after a switch.* A license that is really unused is therefore removed `unused_days` after the switch at the latest. Expiry dates are not affected by a switch.
+
+### Read-only shadow mode
+
+`GCP_READ_ONLY_SHADOW=true` (Terraform `read_only_shadow`, **off by default**) runs the portal next to another tool that stays the only writer of the license pool and of the IAM bundle group: to compare what the portal sees and would do with what the other tool does, before switching over. Every page and every job runs and **reads** Google as usual; every **write** to Google — license assign / unassign, IAM bundle group grant / revoke — is refused at the boundary of the Google clients, whoever the caller is, with a log line (`shadow mode: write to Google skipped`) and an audit entry `shadow_skip` (actor `system`, target = order or *IAM bundle group*, details `op` and `users`). Administrators see a **Shadow mode** banner on every page.
+
+```mermaid
+flowchart LR
+  P[Portal pages and jobs] -->|reads: orders, pool, licensed users, group members| G[(Google)]
+  P -->|writes: assign, unassign, grant, revoke| S{Shadow mode?}
+  S -->|no| G
+  S -->|yes| K[Skipped: log line + audit entry shadow_skip]
+  O[Other tool, the only writer] -->|assign, unassign, group| G
+  G -->|reconciliation every 3 h: deviations| D[(Portal database)]
+  A[Administrator] -->|back-port, close the record| D
+```
+
+**One rule keeps the database coherent: a skipped write changes nothing in the database either.** No license is recorded as assigned, none is closed as removed, and no e-mail announces an action that did not happen. The database therefore keeps describing Google: it only moves through the reconciliation (deviations), the back-port and *Close the record*, which write to the database alone. Nothing can loop or act in bulk — a job that would have written simply reports the same would-be action at its next run.
+
+| Situation | In shadow mode |
+|---|---|
+| A user submits a request, an admin assigns or approves | The steps run up to the first write, then the request ends as **failed** with an explicit message (*the portal runs in read-only shadow mode*). No seat stays reserved, no license is recorded, nothing is buffered or queued for a retry. A request that finds the pool full is queued as usual. |
+| Waiting list (`queue` job) | **Kept, not served**: the job reports `read-only shadow mode, N waiting`. The list is served once the mode is switched off. |
+| Purge | Computes the expired and unused licenses as usual, removes nothing, sends no e-mail; its summary ends with `shadow_skipped=N` — the number of licenses the portal would have removed, to compare with the other tool. The same licenses are reported again every hour until the other tool removes them. |
+| Admin removal, mass removal, transfer | Refused per user (*read-only shadow mode: license kept*); the database record stays active. |
+| License assigned by the other tool | *Google only* deviation → **Back-port** works (database only; the IAM bundle grant is skipped). |
+| License removed by the other tool | *Portal only* deviation → **Close the record** works (database only). *Remove from Google* and *Assign again* are refused with a message. |
+| Order switch | The portal switches to the new order and the database records follow it **with their dates untouched**; nobody is assigned, requeued or notified, even when the new pool is smaller. Users the other tool has not moved yet are *Portal only* deviations, self-healed as it catches up; the ones it never moves stay open for an administrator to close. As for any order switch, the unused counter restarts (see [Purge dates](#purge-dates)). |
+| IAM bundle group reconciliation | Reports `iam_shadow_skipped=N` (members it would remove or add) and changes nothing. |
+| E-mails | Those that follow a write (license active, removed, requeued) are not sent, since the write does not happen. The others are (directory KO, escalation to administrators, rejection): set `MAIL_MODE=log` to silence them all during the parallel run. |
+
+Limits to know: the `shadow_skip` entries of the recurring jobs repeat at every run (one entry per batch, with the list of users: hourly for the purge, every 3 hours for the group), and a request made in the portal during the shadow period ends as failed — users keep using the other tool until the switch. Switching the mode off needs no data migration: the next runs of the jobs perform the writes that were being skipped (purge of what is due, queue served, group aligned) — review the purge summary and the open deviations first.
 
 ## 3. Administration (admins and super admins)
 
@@ -92,11 +147,13 @@ Directory column: badge of the last monthly re-check (hover = changed fields, re
 | Step | Rule |
 |---|---|
 | Enterprise directory check | first. Technical failure → nothing is back-ported, the deviation stays open (try again). Unknown account, external, GPS code outside the allowlist, status KO → back-ported **and flagged** *not eligible* (inventory filter *Directory check*), administrators decide. |
-| Record | source *back-ported* (`RECONCILED`), `backported_at`, site / BU / GPS code from the directory, Google's assignment time and last usage kept: the **7-day usage rule applies at once, no exception**; expiry = default duration from the back-port. |
+| Record | source *back-ported* (`RECONCILED`), `backported_at`, site / BU / GPS code from the directory, Google's last usage kept: the **7-day usage rule applies at once, no exception**. Dates from the best known source (see [Purge dates](#purge-dates)): the user's **external grant** if there is one, otherwise Google's assignment time with expiry = default duration from the back-port. The source is written to the audit log (`deviation.backport`, detail `dates_source`). |
 | IAM bundle group | the user joins it (best effort, the 3-hourly reconciliation catches up). |
 | User | **no e-mail**. The progress panel shows the path: form steps not done (red), directory result, *Admin validation — back-ported by an administrator*, credentials and license done. |
 
 Inventory: chip *Source → back-ported* (date of the back-port under the badge). Observability: *Open deviations per day* split *Google only* / *Portal only*, and back-ported licenses per day.
+
+**Subscriptions history.** Every Gemini Code Assist order seen on the billing account is stored (table `subscriptions`) and listed: order ID and name, state (*Active*, *Inactive*, *Cancelled* when every line item is cancelled in Google), start and end, seats, successor order (*Replaced by*). The data comes from the Procurement API listing used to detect the orders — nothing is configured per order. Once an order is ended or cancelled its pool reads 0: the history keeps the **last seat count read while the order was active** (shown as *last known* with its date), as well as the name, offer and dates Google no longer returns. An order stored once stays in the history even if it stops being detected (detection settings narrowed afterwards): it is then listed as inactive and never used for assignments.
 
 Super admins additionally get: **Force subscription refresh**, **Run now** on each job, and (fake mode only) the simulation panel.
 

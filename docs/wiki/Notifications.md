@@ -18,6 +18,19 @@ One e-mail per change of step, to the user concerned (and to the administrators 
 | `removed_admin` | user | removed by an admin (single, mass removal, or source of a transfer) | `removed` |
 | `removed_subscription` | user | not kept in the new, smaller subscription (seats go to the most recent users) — back in the waiting list with priority, **with their position #x** | `removed` (*requeued* variant) |
 
+In **read-only shadow mode** (`GCP_READ_ONLY_SHADOW=true`) the e-mails that follow a write to Google (license active, removed, requeued after a renewal) are not sent, because the write is skipped and nothing changes; the other events are sent as usual. Set `mail.mode: log` (`MAIL_MODE=log`) to silence every e-mail during a parallel run.
+
+## Guide links
+
+Two optional links of `policy.yaml` (`links`, see [[Configuration]]) are added to the e-mails when they are set; when empty, the sentence is simply absent (HTML and text variants).
+
+| Link | E-mails | Wording |
+|---|---|---|
+| `user_guide` | **every user e-mail** (all the templates above except `admin_escalation`), as a footer | *Please refer to the user guide for requirements, expiry rules, escalation contacts and IDE configuration* |
+| `admin_guide` | `admin_escalation` only | *How to review a request: administrator guide* |
+
+The other links of the confirmation e-mail (`vscode_guide`, `usage_policy`, `ai_usage_training`) follow the same rule: no link, no URL, the rule itself stays.
+
 Not notified: a license removed outside the portal (Google console) — it is a deviation for the admins, not a user event. A directory outage is not notified either: the user sees the message on screen, nothing was sent.
 
 ## Admin approval: one or two e-mails?

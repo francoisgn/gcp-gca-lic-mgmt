@@ -16,6 +16,8 @@ locals {
     GCA_PROJECT_ID     = var.gca_project_id
     CREDENTIALS_MODE   = "group"
     CREDENTIALS_GROUP  = var.gca_users_group_email
+    # Read-only shadow mode: reads go to Google, writes are logged and skipped.
+    GCP_READ_ONLY_SHADOW = tostring(var.read_only_shadow)
   }
 
   # Env var name (as referenced by *_secret_env in settings.yaml) => secret.
@@ -33,10 +35,14 @@ resource "google_cloud_run_v2_service" "web" {
   provider     = google-beta
   name         = local.web_name
   location     = var.region
-  ingress      = "INGRESS_TRAFFIC_ALL"
   launch_stage = "BETA"
-  # Identity-Aware Proxy directly on Cloud Run: Google SSO, no load balancer.
-  iap_enabled = true
+  # Default: Identity-Aware Proxy directly on Cloud Run (Google SSO, no load
+  # balancer). With enable_load_balancer, IAP lives on the backend service
+  # only (lb.tf): IAP is disabled here and the ingress is restricted to the
+  # load balancer in the same update, so the run.app URL is never public
+  # without IAP.
+  ingress     = local.lb ? "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER" : "INGRESS_TRAFFIC_ALL"
+  iap_enabled = !local.lb
 
   template {
     service_account = google_service_account.web.email
@@ -64,7 +70,7 @@ resource "google_cloud_run_v2_service" "web" {
       }
       env {
         name  = "IAP_AUDIENCE"
-        value = "/projects/${data.google_project.portal.number}/locations/${var.region}/services/${local.web_name}"
+        value = local.iap_audience
       }
       dynamic "env" {
         for_each = local.common_env
@@ -110,9 +116,10 @@ resource "google_cloud_run_v2_service" "web" {
   depends_on = [google_secret_manager_secret_iam_member.runtime, google_secret_manager_secret_version.database_url]
 }
 
-# Who may reach the portal through IAP.
+# Who may reach the portal through IAP (IAP on Cloud Run; with the load
+# balancer the access is granted on the backend services, lb.tf).
 resource "google_iap_web_cloud_run_service_iam_member" "portal_users" {
-  for_each               = toset(var.portal_users)
+  for_each               = toset(local.lb ? [] : var.portal_users)
   provider               = google-beta
   location               = var.region
   cloud_run_service_name = google_cloud_run_v2_service.web.name
@@ -120,12 +127,13 @@ resource "google_iap_web_cloud_run_service_iam_member" "portal_users" {
   member                 = each.value
 }
 
-# The IAP service agent invokes the service on behalf of the users.
+# The IAP service agent invokes the service on behalf of the users (kept on
+# the load balancer path: IAP on the backend service calls Cloud Run).
 resource "google_cloud_run_v2_service_iam_member" "iap_invoker" {
   name     = google_cloud_run_v2_service.web.name
   location = var.region
   role     = "roles/run.invoker"
-  member   = "serviceAccount:service-${data.google_project.portal.number}@gcp-sa-iap.iam.gserviceaccount.com"
+  member   = local.iap_service_agent
 }
 
 # --- Scheduled jobs: one Cloud Run job per task (gcalm job <name>) -----------

@@ -36,6 +36,7 @@
 |---|---|---|
 | Run the portal | **Cloud Run** service `gcalm-web` + **Cloud Run jobs** `gcalm-*` (1 image) | Serverless, scales to zero, no cluster to operate. The service is user-facing; each scheduled task is a job execution with no HTTP endpoint at all. |
 | Google SSO | **Identity-Aware Proxy** on Cloud Run | SSO with the Workspace account without writing any OAuth code; signed JWT verified by the app. |
+| Custom domain, maintenance pages (optional) | **External HTTPS load balancer** | Off by default. Serverless NEG to `gcalm-web`, IAP on the backend service only, request logs, and a second service `gcalm-maintenance` (same image, `APP_MODE=maintenance`) a domain can be switched to ([[Deployment]]). |
 | State | **Cloud SQL for PostgreSQL 16** | Relational data (queue positions, history, daily KPIs) and transactional guarantees (one open request per user, one active license per user). Tiny volume → 1 vCPU instance. |
 | Scheduled tasks | **Cloud Scheduler** → Cloud Run jobs | Managed cron executing the jobs through the Cloud Run Admin API (OAuth token of a dedicated service account); Cloud Run retries a failed execution; each run is also recorded in the `job_runs` table. |
 | Delivery | **GitLab CI/CD** + **Workload Identity Federation** | Keyless: GitLab OIDC token exchanged for a short-lived token of a deployer service account limited to image push and rollout ([[Continuous Integration]]). |
@@ -51,6 +52,7 @@ Firestore was considered and rejected: queue positions, per-day KPIs and invento
 | Package | Responsibility |
 |---|---|
 | `cmd/gcalm` | Wiring, modes (`web`, `worker`, `all`), graceful shutdown, Cloud Logging JSON handler |
+| `internal/maintenance` | Maintenance pages (`APP_MODE=maintenance`): HTTP 503 + `Retry-After`, one self-contained page per host, no dependency on the database or the configuration |
 | `internal/domain` | Statuses, end reasons, steps, durations — no dependency |
 | `internal/service` | **All business rules** (request flow, fulfilment, queue, buffer, admin, purge, subscription refresh, reconciliation, KPIs, demo seed) |
 | `internal/store` | PostgreSQL queries (pgx), embedded migrations, advisory locks |

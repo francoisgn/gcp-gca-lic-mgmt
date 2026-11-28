@@ -23,7 +23,8 @@ import (
 type Order struct {
 	Name        string // billingAccounts/{ba}/orders/{order}
 	DisplayName string
-	Offer       string
+	Offer       string   // offer of the subscription line item (first offer otherwise)
+	Offers      []string // offers of every line item, cancelled ones included, without duplicates
 	Start       *time.Time
 	End         *time.Time
 	AutoRenew   bool

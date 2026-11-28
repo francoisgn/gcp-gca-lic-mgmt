@@ -7,3 +7,4 @@ It has been sent to the administrators with the details you provided.
 You will receive an e-mail with their decision.
 
 Portal: {{.PortalURL}}
+{{- template "user_guide" .}}

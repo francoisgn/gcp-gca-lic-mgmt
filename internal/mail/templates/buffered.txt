@@ -4,3 +4,4 @@ A service did not answer in time during the {{.Step}} step. Your request is save
 You will receive an e-mail as soon as it is completed.
 
 Portal: {{.PortalURL}}
+{{- template "user_guide" .}}

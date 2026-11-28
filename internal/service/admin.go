@@ -255,6 +255,9 @@ func (s *Service) Transfer(ctx context.Context, admin, from, to, duration string
 	return res, nil
 }
 
+// shadowNotRemoved is the per-user outcome of a removal skipped in shadow mode.
+const shadowNotRemoved = "read-only shadow mode: license kept"
+
 // unassign removes licenses in Google, revokes credentials and closes the
 // assignments in the database. Releasing seats needs no lock: only seat
 // consumption is serialised (see reserveSeat).
@@ -288,6 +291,10 @@ func (s *Service) unassign(ctx context.Context, emails []string, reason domain.E
 		for chunk := range slices.Chunk(list, unassignChunk) {
 			if err := s.Licensing.Unassign(ctx, sub, chunk); err != nil {
 				for _, e := range chunk {
+					if shadowSkipped(err) { // nothing removed: the database record stays active
+						failed[e] = shadowNotRemoved
+						continue
+					}
 					failed[e] = telemetry.Classify(err) + ": " + err.Error()
 				}
 				continue
@@ -439,6 +446,9 @@ func (s *Service) ResolveDeviation(ctx context.Context, admin string, id int64, 
 		s.pool.Invalidate()
 		return s.DB.ResolveDeviation(actx, id, res, admin, now)
 	}()
+	if shadowSkipped(err) {
+		return conflict(ShadowSkipMessage + " Only \"Back-port\" and \"Close the record\" are available, they align the portal on Google.")
+	}
 	if err != nil {
 		return err
 	}

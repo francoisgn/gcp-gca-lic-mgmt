@@ -14,18 +14,27 @@
 #   2. Settings → CI/CD → Variables: the 4 values of `terraform output gitlab_ci_variables`
 #      (GCP_PROJECT_ID, GCP_REGION, GCP_WIF_PROVIDER, GCP_DEPLOYER_SA) — none is secret;
 #   3. protect the default branch and the v* tags: Google only trusts tokens of protected refs.
+# With deploy_branch (Terraform) only that branch may deploy: the output also gives
+# GCP_DEPLOY_TAGS=false, which keeps the build and deploy jobs out of tag pipelines.
 # =============================================================================
 
 stages: [lint, test, build, deploy]
 
 variables:
-  # Images — point them to your internal mirror if the runners have no Internet access.
-  GO_IMAGE: golang:1.26
-  POSTGRES_IMAGE: postgres:16-alpine
-  TERRAFORM_IMAGE: hashicorp/terraform:1.9.8
-  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.21.2
-  DOCKER_IMAGE: docker:27.5
+  # Images. IMAGE_REGISTRY is the single switch to pull every Docker Hub image
+  # through an internal mirror or pull-through cache (project or group CI/CD
+  # variable, e.g. registry.example.com/dockerhub); each image can still be
+  # overridden on its own. GCLOUD_IMAGE comes from another registry.
+  IMAGE_REGISTRY: docker.io
+  GO_IMAGE: ${IMAGE_REGISTRY}/library/golang:1.26
+  POSTGRES_IMAGE: ${IMAGE_REGISTRY}/library/postgres:16-alpine
+  TERRAFORM_IMAGE: ${IMAGE_REGISTRY}/hashicorp/terraform:1.9.8
+  GITLEAKS_IMAGE: ${IMAGE_REGISTRY}/zricethezav/gitleaks:v8.21.2
+  DOCKER_IMAGE: ${IMAGE_REGISTRY}/library/docker:27.5
   GCLOUD_IMAGE: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+  # GitLab environment recorded by the deploy job: name it after what
+  # GCP_PROJECT_ID really is (e.g. production only for the production project).
+  DEPLOY_ENVIRONMENT: gcalm
   IMAGE_NAME: ${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/gcalm/gcalm
 
 workflow:
@@ -49,9 +58,16 @@ default:
     GOCACHE: $CI_PROJECT_DIR/.cache/go-build
     GOTOOLCHAIN: local
   cache:
-    key:
-      files: [go.sum]
-    paths: [.go/pkg/mod/, .cache/go-build/]
+    # Modules: shared by every Go job. Build cache: one per job type (lint
+    # and race tests compile differently and would evict each other).
+    - key:
+        files: [go.sum]
+        prefix: go-mod
+      paths: [.go/pkg/mod/]
+    - key:
+        files: [go.sum]
+        prefix: go-build-$CI_JOB_NAME_SLUG
+      paths: [.cache/go-build/]
 
 lint:go:
   extends: .go
@@ -115,7 +131,9 @@ test:
     GCP_ID_TOKEN:
       aud: https://iam.googleapis.com/${GCP_WIF_PROVIDER}
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v/
+    # GCP_DEPLOY_TAGS=false: the deployer is bound to one branch (deploy_branch
+    # in Terraform), tag pipelines only run the checks.
+    - if: $CI_COMMIT_TAG =~ /^v/ && $GCP_DEPLOY_TAGS != "false"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 build:image:
@@ -146,10 +164,10 @@ deploy:
   needs: [build:image]
   image: $GCLOUD_IMAGE
   environment:
-    name: production
+    name: $DEPLOY_ENVIRONMENT
   interruptible: false # never cancel a rollout half-way
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_TAG =~ /^v/ && $GCP_DEPLOY_TAGS != "false"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
       allow_failure: true

@@ -16,6 +16,15 @@ const maxQueueBatch = 50
 
 // ProcessQueue serves the waiting list while seats are available.
 func (s *Service) ProcessQueue(ctx context.Context) (string, error) {
+	if s.Shadow() {
+		// Serving the queue needs writes to Google: the waiting list is kept
+		// as it is, ready for the day the shadow mode is switched off.
+		waiting, err := s.DB.QueueDepth(ctx)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("served=0 buffered=0 failed=0 (read-only shadow mode, %d waiting)", waiting), nil
+	}
 	served, buffered, failed := 0, 0, 0
 	for i := 0; i < maxQueueBatch; i++ {
 		head, err := s.DB.QueueHead(ctx)
