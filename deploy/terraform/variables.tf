@@ -163,3 +163,13 @@ variable "wif_provider_name" {
     error_message = "wif_provider_name must look like projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID."
   }
 }
+
+variable "directory_oauth_client_secret" {
+  description = "Name of an existing Secret Manager secret of this project holding the client secret of the OAuth2 client-credentials grant that protects the enterprise directory (directory.auth.oauth2 in config/settings.yaml). The secret and its first version are created out-of-band, before this variable is set; the runtime service accounts get read access and the value is injected as DIRECTORY_OAUTH_CLIENT_SECRET. Empty: the directory is called with the static key only (gcalm-directory-api-key)."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{0,255}$", var.directory_oauth_client_secret))
+    error_message = "directory_oauth_client_secret is a secret name (letters, digits, - and _), not a resource path and not a secret value."
+  }
+}

@@ -33,6 +33,9 @@ const (
 //   - ERROR      the directory did not answer: retried the next night.
 //
 // Nothing is removed automatically: administrators decide (filter + mass removal).
+// A license reserved by an administrator is never flagged CHANGED or
+// INELIGIBLE: the administrator decided for that user. Its directory values
+// are still read (inventory columns), the result is always OK.
 func (s *Service) RecheckDirectory(ctx context.Context) (string, error) {
 	rc := s.Policy.DirectoryRecheck
 	if !rc.On() {
@@ -82,6 +85,8 @@ func (s *Service) recheckOne(ctx context.Context, a store.Assignment) (string, e
 	cancel()
 	now := s.Now()
 	switch {
+	case directory.IsNotFound(err) && a.AdminReserved:
+		return CheckOK, s.DB.SetDirectoryCheck(ctx, a.ID, store.DirectoryCheck{Result: CheckOK}, now)
 	case directory.IsNotFound(err):
 		return CheckIneligible, s.DB.SetDirectoryCheck(ctx, a.ID, store.DirectoryCheck{
 			Result: CheckIneligible, IneligibleReason: "Account not found in the enterprise directory."}, now)
@@ -90,6 +95,10 @@ func (s *Service) recheckOne(ctx context.Context, a store.Assignment) (string, e
 	}
 
 	check := store.DirectoryCheck{Status: acc.Status, Site: acc.Site, BusinessUnit: acc.BusinessUnit, GPSCode: acc.GPSCode}
+	if a.AdminReserved {
+		check.Result = CheckOK // reserved by an administrator: neither drift nor eligibility
+		return check.Result, s.DB.SetDirectoryCheck(ctx, a.ID, check, now)
+	}
 	// Drift against the values recorded at assignment (no baseline = no drift:
 	// the current values become the baseline).
 	for _, f := range []struct {

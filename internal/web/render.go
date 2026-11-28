@@ -196,8 +196,10 @@ func templateFuncs(loc *time.Location) template.FuncMap {
 			}
 			return s
 		},
-		"name":     func(email string) string { return auth.Identity{Email: email}.DisplayName() },
-		"initials": func(email string) string { return auth.Identity{Email: email}.Initials() },
+		"escReasonMin": func() int { return service.EscalationReasonMin },
+		"escReasonMax": func() int { return service.EscalationReasonMax },
+		"name":         func(email string) string { return auth.Identity{Email: email}.DisplayName() },
+		"initials":     func(email string) string { return auth.Identity{Email: email}.Initials() },
 		"shortID": func(id string) string {
 			if i := strings.LastIndex(id, "/"); i >= 0 {
 				return id[i+1:]

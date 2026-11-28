@@ -115,6 +115,12 @@ type Renderer struct {
 // NewRenderer parses the embedded templates.
 func NewRenderer(loc *time.Location) (*Renderer, error) {
 	funcs := map[string]any{
+		// indent aligns the following lines of a multi-line value typed by a
+		// user under its first line in the text variant ("  Label : value"),
+		// so that none of its lines can pass for another field of the e-mail.
+		"indent": func(s string) string {
+			return strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n"+strings.Repeat(" ", 22))
+		},
 		"date": func(t any) string {
 			switch v := t.(type) {
 			case time.Time:

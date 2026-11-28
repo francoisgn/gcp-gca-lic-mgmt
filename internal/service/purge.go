@@ -12,7 +12,8 @@ import (
 
 // Purge is the "purge" job (hourly):
 //   - licenses whose requested duration elapsed are removed (EXPIRED);
-//   - licenses without usage for policy.unused_days (7) are removed (UNUSED).
+//   - licenses without usage for policy.unused_days (7) are removed (UNUSED),
+//     except the ones reserved by an administrator.
 //
 // The database is the source of truth of the dates: the assignment and expiry
 // dates are only read from it (see purgeReason). Google only provides the last
@@ -101,12 +102,14 @@ func (s *Service) Purge(ctx context.Context) (string, error) {
 // database.
 //
 //   - EXPIRED: the database expiry date is reached;
-//   - UNUSED: no activity for `unused` (see lastActivity).
+//   - UNUSED: no activity for `unused` (see lastActivity). A license reserved
+//     by an administrator (admin_reserved) is never unused: it ends only at
+//     its expiry or by an administrator removal.
 func purgeReason(a store.Assignment, googleUsage *time.Time, now time.Time, unused time.Duration) (domain.EndReason, bool) {
 	if !a.ExpiresAt.After(now) {
 		return domain.EndExpired, true
 	}
-	if now.Sub(lastActivity(a, googleUsage)) >= unused {
+	if !a.AdminReserved && now.Sub(lastActivity(a, googleUsage)) >= unused {
 		return domain.EndUnused, true
 	}
 	return "", false

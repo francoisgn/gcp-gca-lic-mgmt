@@ -5,6 +5,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -64,13 +65,20 @@ type Config struct {
 	DirectoryURL        string
 	DirectoryLookupPath string
 	DirectoryEmailParam string
-	DirectoryAuthType   string // bearer | header | none
+	DirectoryAuthType   string // bearer | header | none | oauth2
 	DirectoryAuthHeader string
 	DirectoryAPIKey     string
 	DirectoryTimeout    time.Duration
 	DirectoryFields     DirectoryFields
-	SimFailureRate      float64
-	SimMaxLatency       time.Duration
+	// Optional extensions of the HTTP directory (all off by default).
+	DirectoryOAuth2          DirectoryOAuth2   // used when DirectoryAuthType = oauth2
+	DirectoryRoleCode        DirectoryRoleCode // second call resolving the role code
+	DirectoryExistsField     string
+	DirectoryStatusOKValues  []string
+	DirectoryCacheTTL        time.Duration // 0 = no cache
+	DirectoryCacheMaxEntries int
+	SimFailureRate           float64
+	SimMaxLatency            time.Duration
 
 	// E-mail.
 	MailMode     string // "smtp" or "log"
@@ -123,6 +131,7 @@ func Load() (*Config, error) {
 	}
 	d, t, m := st.Directory, st.Tracker, st.Mail
 	dirKeyEnv := or(d.Auth.SecretEnv, "DIRECTORY_API_KEY")
+	dirClientSecretEnv := or(d.Auth.OAuth2.ClientSecretEnv, "DIRECTORY_OAUTH_CLIENT_SECRET")
 	gitlabTokenEnv := or(t.GitLab.TokenSecretEnv, "GITLAB_TOKEN")
 	jiraTokenEnv := or(t.Jira.TokenSecretEnv, "JIRA_TOKEN")
 	smtpPasswordEnv := or(m.SMTP.PasswordSecretEnv, "SMTP_PASSWORD")
@@ -173,8 +182,23 @@ func Load() (*Config, error) {
 			Status: or(d.Fields.Status, "status"), Site: or(d.Fields.Site, "site"),
 			BusinessUnit: or(d.Fields.BusinessUnit, "businessUnit"), GPSCode: or(d.Fields.GPSCode, "gpsCode"),
 		},
-		SimFailureRate: envFloat("DIRECTORY_SIM_FAILURE_RATE", d.Simulator.FailureRate),
-		SimMaxLatency:  envDuration("DIRECTORY_SIM_MAX_LATENCY", orDuration(d.Simulator.MaxLatency, 600*time.Millisecond)),
+		DirectoryOAuth2: DirectoryOAuth2{
+			TokenURL:     env("DIRECTORY_OAUTH_TOKEN_URL", d.Auth.OAuth2.TokenURL),
+			ClientID:     env("DIRECTORY_OAUTH_CLIENT_ID", d.Auth.OAuth2.ClientID),
+			ClientSecret: os.Getenv(dirClientSecretEnv),
+			Scopes:       d.Auth.OAuth2.Scopes,
+			Params:       d.Auth.OAuth2.Params,
+			AuthStyle:    or(d.Auth.OAuth2.AuthStyle, "header"),
+			ExpiryMargin: orDuration(d.Auth.OAuth2.ExpiryMargin, time.Minute),
+			Timeout:      orDuration(d.Auth.OAuth2.Timeout, 10*time.Second),
+		},
+		DirectoryRoleCode:        d.RoleCode,
+		DirectoryExistsField:     d.Lookup.ExistsField,
+		DirectoryStatusOKValues:  d.Lookup.StatusOKValues,
+		DirectoryCacheTTL:        envDuration("DIRECTORY_CACHE_TTL", d.Cache.TTL),
+		DirectoryCacheMaxEntries: d.Cache.MaxEntries,
+		SimFailureRate:           envFloat("DIRECTORY_SIM_FAILURE_RATE", d.Simulator.FailureRate),
+		SimMaxLatency:            envDuration("DIRECTORY_SIM_MAX_LATENCY", orDuration(d.Simulator.MaxLatency, 600*time.Millisecond)),
 
 		MailMode:     env("MAIL_MODE", or(m.Mode, "log")),
 		SMTPHost:     env("SMTP_HOST", or(m.SMTP.Host, "smtp-relay.gmail.com")),
@@ -259,9 +283,25 @@ func (c *Config) validate() error {
 	if c.DirectoryMode == "http" && c.DirectoryURL == "" {
 		errs = append(errs, "DIRECTORY_URL is required when DIRECTORY_MODE=http")
 	}
-	oneOf("directory.auth.type", c.DirectoryAuthType, "bearer", "header", "none")
-	if c.DirectoryMode == "http" && c.DirectoryAuthType != "none" && c.DirectoryAPIKey == "" {
+	oneOf("directory.auth.type", c.DirectoryAuthType, "bearer", "header", "none", "oauth2")
+	// OAuth2 with a token endpoint replaces the static key; without one the
+	// static key is the bearer token and stays required.
+	dirOAuth2 := c.DirectoryAuthType == "oauth2" && c.DirectoryOAuth2.TokenURL != ""
+	if c.DirectoryMode == "http" && c.DirectoryAuthType != "none" && !dirOAuth2 && c.DirectoryAPIKey == "" {
 		errs = append(errs, "the directory API key is missing (secret env named by directory.auth.secret_env)")
+	}
+	if c.DirectoryMode == "http" && dirOAuth2 {
+		o := c.DirectoryOAuth2
+		if u, err := url.Parse(o.TokenURL); err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || c.Env != "dev")) {
+			errs = append(errs, "directory.auth.oauth2.token_url must be an absolute https URL")
+		}
+		if o.ClientID == "" || o.ClientSecret == "" {
+			errs = append(errs, "directory.auth.oauth2.client_id and the client secret (secret env named by directory.auth.oauth2.client_secret_env) are required with a token_url")
+		}
+		oneOf("directory.auth.oauth2.auth_style", o.AuthStyle, "header", "body")
+	}
+	if rc := c.DirectoryRoleCode; c.DirectoryMode == "http" && rc.Path != "" && (rc.KeyField == "" || rc.Field == "") {
+		errs = append(errs, "directory.role_code.key_field and directory.role_code.field are required with directory.role_code.path")
 	}
 	if c.TrackerMode == "jira" && (c.JiraURL == "" || c.JiraToken == "" || c.JiraProject == "") {
 		errs = append(errs, "tracker.jira base_url / project and the Jira token are required when the tracker mode is jira")

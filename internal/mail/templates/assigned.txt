@@ -19,7 +19,11 @@ USAGE RULES
   - Command-line usage is FORBIDDEN: do not use this license with Gemini CLI or any terminal / agent tool. IDE usage only.
   - Follow the company generative-AI usage policy{{with .Links.UsagePolicy}}: {{.}}{{else}}.{{end}}
   - Complete the company AI usage training if not done yet{{with .Links.AIUsageTraining}}: {{.}}{{else}}.{{end}}
+{{- if .ReservedBy}}
+  - This license is reserved for you by {{.ReservedBy}}: it is not removed when unused. It ends on the planned end date, or earlier if an administrator removes it.
+{{- else}}
   - A license not used for {{.UnusedDays}} days is automatically removed and given to someone in the waiting list.
+{{- end}}
 
 Portal: {{.PortalURL}}
 {{- template "user_guide" .}}

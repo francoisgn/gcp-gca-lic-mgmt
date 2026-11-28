@@ -57,20 +57,20 @@ func (q Q) UpdateRequest(ctx context.Context, r *Request) error {
 		dir_outcome=@dir_outcome, dir_checked_at=@dir_checked_at, dir_account_status=@dir_account_status,
 		dir_site=@dir_site, dir_business_unit=@dir_business_unit, dir_gps_code=@dir_gps_code, dir_reason=@dir_reason,
 		escalated_at=@escalated_at, esc_division=@esc_division, esc_entity=@esc_entity, esc_project=@esc_project,
-		esc_comment=@esc_comment, decision=@decision, decided_at=@decided_at, decided_by=@decided_by,
+		esc_comment=@esc_comment, esc_reason=@esc_reason, decision=@decision, decided_at=@decided_at, decided_by=@decided_by,
 		decision_reason=@decision_reason, reserved_at=@reserved_at, credentials_at=@credentials_at, license_at=@license_at, email_at=@email_at,
 		queued_at=@queued_at, buffered_at=@buffered_at, completed_at=@completed_at, failure_reason=@failure_reason,
-		assignment_id=@assignment_id
+		assignment_id=@assignment_id, admin_reservation=@admin_reservation
 		WHERE id=@id`, pgx.NamedArgs{
 		"id": r.ID, "status": r.Status, "updated_at": r.UpdatedAt, "training_ack": r.TrainingAck,
 		"duration": r.Duration, "answers": r.Answers,
 		"dir_outcome": r.DirOutcome, "dir_checked_at": r.DirCheckedAt, "dir_account_status": r.DirAccountStatus,
 		"dir_site": r.DirSite, "dir_business_unit": r.DirBusinessUnit, "dir_gps_code": r.DirGPSCode, "dir_reason": r.DirReason,
 		"escalated_at": r.EscalatedAt, "esc_division": r.EscDivision, "esc_entity": r.EscEntity, "esc_project": r.EscProject,
-		"esc_comment": r.EscComment, "decision": r.Decision, "decided_at": r.DecidedAt, "decided_by": r.DecidedBy,
+		"esc_comment": r.EscComment, "esc_reason": r.EscReason, "decision": r.Decision, "decided_at": r.DecidedAt, "decided_by": r.DecidedBy,
 		"decision_reason": r.DecisionReason, "reserved_at": r.ReservedAt, "credentials_at": r.CredentialsAt, "license_at": r.LicenseAt, "email_at": r.EmailAt,
 		"queued_at": r.QueuedAt, "buffered_at": r.BufferedAt, "completed_at": r.CompletedAt, "failure_reason": r.FailureReason,
-		"assignment_id": r.AssignmentID,
+		"assignment_id": r.AssignmentID, "admin_reservation": r.AdminReservation,
 	})
 	return err
 }

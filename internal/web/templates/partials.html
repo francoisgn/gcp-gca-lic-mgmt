@@ -73,7 +73,7 @@
         {{- range .Rejected}}
         <tr>
           <td>{{datetime .CreatedAt}}<span class="sub">Escalated {{datetime .EscalatedAt}}</span></td>
-          <td>{{str .EscDivision}} · {{str .EscEntity}} · {{str .EscProject}}{{with .EscComment}}<span class="sub">“{{.}}”</span>{{end}}</td>
+          <td>{{str .EscDivision}} · {{str .EscEntity}} · {{str .EscProject}}<span class="sub user-text">Reason: {{or (str .EscReason) "Not provided"}}</span>{{with .EscComment}}<span class="sub">“{{.}}”</span>{{end}}</td>
           <td>{{datetime .DecidedAt}}<span class="sub">by {{name (str .DecidedBy)}}</span></td>
           <td>{{str .DecisionReason}}</td>
         </tr>
@@ -117,6 +117,9 @@
     <div><label>Project</label><input type="text" value="{{str $r.EscProject}}" readonly></div>
     {{- end}}
   </div>
+  {{- if $r.EscalatedAt}}
+  <div class="field"><label>Reason</label><textarea readonly>{{or (str $r.EscReason) "Not provided"}}</textarea></div>
+  {{- end}}
   {{- if $r.EscComment}}
   <div class="field"><label>Comment for administrators</label><textarea readonly>{{str $r.EscComment}}</textarea></div>
   {{- end}}
@@ -143,7 +146,11 @@
     <li><strong class="text-ko">Command-line usage is forbidden</strong>: do not use this license with Gemini CLI or any terminal / agent tool. IDE usage only.</li>
     <li>Follow the {{if .Links.UsagePolicy}}<a href="{{.Links.UsagePolicy}}" target="_blank" rel="noopener">generative-AI usage policy</a>{{else}}generative-AI usage policy{{end}}.</li>
     <li>Complete the {{if .Links.AIUsageTraining}}<a href="{{.Links.AIUsageTraining}}" target="_blank" rel="noopener">company AI usage training</a>{{else}}company AI usage training{{end}} if not done yet.</li>
+    {{- if .AdminReserved}}
+    <li>Your license is reserved by an administrator: it is not removed when unused, it ends at its expiry date or when an administrator removes it.</li>
+    {{- else}}
     <li>A license not used for {{.UnusedDays}} days is removed automatically and given to the waiting list.</li>
+    {{- end}}
   </ul>
 </details>
 {{end}}

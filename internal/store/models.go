@@ -64,21 +64,25 @@ type Request struct {
 	EscEntity   *string    `db:"esc_entity" json:"escEntity"`
 	EscProject  *string    `db:"esc_project" json:"escProject"`
 	EscComment  *string    `db:"esc_comment" json:"escComment"`
+	EscReason   *string    `db:"esc_reason" json:"escReason"` // mandatory since migration 0007, NULL before
 
 	Decision       *domain.Decision `db:"decision" json:"decision"`
 	DecidedAt      *time.Time       `db:"decided_at" json:"decidedAt"`
 	DecidedBy      *string          `db:"decided_by" json:"decidedBy"`
 	DecisionReason *string          `db:"decision_reason" json:"decisionReason"`
 
-	ReservedAt    *time.Time `db:"reserved_at" json:"reservedAt"` // seat reserved, license not recorded yet
-	CredentialsAt *time.Time `db:"credentials_at" json:"credentialsAt"`
-	LicenseAt     *time.Time `db:"license_at" json:"licenseAt"`
-	EmailAt       *time.Time `db:"email_at" json:"emailAt"`
-	QueuedAt      *time.Time `db:"queued_at" json:"queuedAt"`
-	BufferedAt    *time.Time `db:"buffered_at" json:"bufferedAt"`
-	CompletedAt   *time.Time `db:"completed_at" json:"completedAt"`
-	FailureReason *string    `db:"failure_reason" json:"failureReason"`
-	AssignmentID  *int64     `db:"assignment_id" json:"assignmentId"`
+	ReservedAt *time.Time `db:"reserved_at" json:"reservedAt"` // seat reserved, license not recorded yet
+	// AdminReservation: the license of this request is recorded as "reserved
+	// by admin" (manual assignment, transfer target). Unrelated to ReservedAt.
+	AdminReservation bool       `db:"admin_reservation" json:"adminReservation"`
+	CredentialsAt    *time.Time `db:"credentials_at" json:"credentialsAt"`
+	LicenseAt        *time.Time `db:"license_at" json:"licenseAt"`
+	EmailAt          *time.Time `db:"email_at" json:"emailAt"`
+	QueuedAt         *time.Time `db:"queued_at" json:"queuedAt"`
+	BufferedAt       *time.Time `db:"buffered_at" json:"bufferedAt"`
+	CompletedAt      *time.Time `db:"completed_at" json:"completedAt"`
+	FailureReason    *string    `db:"failure_reason" json:"failureReason"`
+	AssignmentID     *int64     `db:"assignment_id" json:"assignmentId"`
 }
 
 // WasEscalated reports whether the request went through admin validation.
@@ -101,9 +105,16 @@ type Assignment struct {
 	GPSCode        *string                 `db:"gps_code" json:"gpsCode"`
 	MigratedAt     *time.Time              `db:"migrated_at" json:"migratedAt"`
 	BackportedAt   *time.Time              `db:"backported_at" json:"backportedAt"` // adopted from Google (deviation)
-	EndedAt        *time.Time              `db:"ended_at" json:"endedAt"`
-	EndReason      *domain.EndReason       `db:"end_reason" json:"endReason"`
-	EndedBy        *string                 `db:"ended_by" json:"endedBy"`
+	// Admin reservation ("Assign / reserve"): the license ends only at its
+	// expiry or by an administrator removal. Not the in-flight seat
+	// reservation of a request (Request.ReservedAt).
+	AdminReserved   bool       `db:"admin_reserved" json:"adminReserved"`
+	AdminReservedBy *string    `db:"admin_reserved_by" json:"adminReservedBy"`
+	AdminReservedAt *time.Time `db:"admin_reserved_at" json:"adminReservedAt"`
+
+	EndedAt   *time.Time        `db:"ended_at" json:"endedAt"`
+	EndReason *domain.EndReason `db:"end_reason" json:"endReason"`
+	EndedBy   *string           `db:"ended_by" json:"endedBy"`
 
 	// Monthly directory re-check (see service/recheck.go).
 	DirCheckedAt           *time.Time `db:"dir_checked_at" json:"dirCheckedAt"`

@@ -72,6 +72,6 @@ available for a new request = Google availableLicenseCount
 |---|---|
 | `UNUSED` | purge job — no usage for 7 days |
 | `EXPIRED` | purge job — requested duration elapsed |
-| `ADMIN_REMOVAL` | admin removal, mass removal, transfer (source) |
+| `ADMIN_REMOVAL` | admin removal, mass removal, transfer (source) — the only end, with `EXPIRED`, of a license reserved by admin |
 | `EXTERNAL_REMOVAL` | DB_ONLY deviation closed (license removed outside the portal) |
 | `SUBSCRIPTION_ENDED` | renewal — not kept in the new, smaller pool (most recent users are kept first); user re-queued with priority 10 and told their position by e-mail |

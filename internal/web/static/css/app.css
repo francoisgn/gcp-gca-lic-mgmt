@@ -289,6 +289,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: var(--s-6) 0; }
 .alert--warn .alert__icon, .alert--warn .alert__title { color: var(--warn); }
 .alert--ok { border-color: rgba(166, 227, 161, 0.5); background: rgba(166, 227, 161, 0.07); }
 .alert--ok .alert__icon, .alert--ok .alert__title { color: var(--ok); }
+/* Neutral notice: an absence of information, not an error. */
+.notice { padding: var(--s-3) var(--s-4); border-radius: var(--r-md); border: 1px dashed var(--border-strong); color: var(--text-muted); font-size: 14px; }
 .alert--info { border-color: rgba(137, 180, 250, 0.45); background: rgba(137, 180, 250, 0.07); }
 .alert--info .alert__icon, .alert--info .alert__title { color: var(--info); }
 
@@ -378,6 +380,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: var(--s-6) 0; }
    --------------------------------------------------------------------------- */
 label { display: block; font-weight: 500; font-size: 14px; margin-bottom: var(--s-2); }
 .help { font-size: 13px; color: var(--text-muted); margin-top: var(--s-1); }
+.user-text { white-space: pre-wrap; overflow-wrap: anywhere; } /* free text typed by a user: keep its line breaks */
 input[type="text"], input[type="email"], input[type="number"], input[type="search"], input[type="date"], select, textarea {
   width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r-md);
   padding: 11px 14px; font: 400 15px/1.4 var(--font-ui); transition: border-color var(--t-med), box-shadow var(--t-med);

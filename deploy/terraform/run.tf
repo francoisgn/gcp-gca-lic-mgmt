@@ -27,6 +27,13 @@ locals {
     GITLAB_TOKEN      = "tracker-token"
     SMTP_PASSWORD     = "smtp-password" # gitleaks:allow (secret NAME, not a value)
   }
+
+  # Optional: client secret of the OAuth2 client-credentials grant protecting
+  # the directory (directory.auth.oauth2 in settings.yaml). Env var name (as
+  # referenced by client_secret_env) => name of an EXISTING secret.
+  existing_secret_env = var.directory_oauth_client_secret == "" ? {} : {
+    DIRECTORY_OAUTH_CLIENT_SECRET = var.directory_oauth_client_secret
+  }
 }
 
 # --- Portal (behind IAP) --------------------------------------------------------
@@ -91,6 +98,18 @@ resource "google_cloud_run_v2_service" "web" {
           }
         }
       }
+      dynamic "env" {
+        for_each = local.existing_secret_env
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
+          }
+        }
+      }
       volume_mounts {
         name       = "cloudsql"
         mount_path = "/cloudsql"
@@ -113,7 +132,7 @@ resource "google_cloud_run_v2_service" "web" {
   lifecycle {
     ignore_changes = [template[0].containers[0].image, client, client_version]
   }
-  depends_on = [google_secret_manager_secret_iam_member.runtime, google_secret_manager_secret_version.database_url]
+  depends_on = [google_secret_manager_secret_iam_member.runtime, google_secret_manager_secret_iam_member.runtime_existing, google_secret_manager_secret_version.database_url]
 }
 
 # Who may reach the portal through IAP (IAP on Cloud Run; with the load
@@ -188,6 +207,18 @@ resource "google_cloud_run_v2_job" "jobs" {
             }
           }
         }
+        dynamic "env" {
+          for_each = local.existing_secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         volume_mounts {
           name       = "cloudsql"
           mount_path = "/cloudsql"
@@ -206,7 +237,7 @@ resource "google_cloud_run_v2_job" "jobs" {
   lifecycle {
     ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
   }
-  depends_on = [google_secret_manager_secret_iam_member.runtime, google_secret_manager_secret_version.database_url]
+  depends_on = [google_secret_manager_secret_iam_member.runtime, google_secret_manager_secret_iam_member.runtime_existing, google_secret_manager_secret_version.database_url]
 }
 
 # Cloud Scheduler may only execute the jobs.

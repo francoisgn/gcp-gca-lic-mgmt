@@ -265,14 +265,23 @@ func wireIntegrations(ctx context.Context, cfg *config.Config, rec *telemetry.Re
 	// Enterprise directory.
 	var dir directory.Client = &directory.Simulator{MaxLatency: cfg.SimMaxLatency, FailureRate: cfg.SimFailureRate}
 	if cfg.DirectoryMode == "http" {
-		f := cfg.DirectoryFields
+		f, o, rc := cfg.DirectoryFields, cfg.DirectoryOAuth2, cfg.DirectoryRoleCode
 		dir = directory.NewHTTPClient(directory.HTTPOptions{
 			BaseURL: cfg.DirectoryURL, Path: cfg.DirectoryLookupPath, EmailParam: cfg.DirectoryEmailParam,
 			AuthType: cfg.DirectoryAuthType, AuthHeader: cfg.DirectoryAuthHeader, APIKey: cfg.DirectoryAPIKey,
 			Fields: directory.Fields{Status: f.Status, Site: f.Site, BusinessUnit: f.BusinessUnit, GPSCode: f.GPSCode},
+			OAuth2: directory.OAuth2Options{
+				TokenURL: o.TokenURL, ClientID: o.ClientID, ClientSecret: o.ClientSecret, Scopes: o.Scopes,
+				Params: o.Params, AuthStyle: o.AuthStyle, ExpiryMargin: o.ExpiryMargin, Timeout: o.Timeout,
+			},
+			RoleCode: directory.RoleCodeOptions{BaseURL: rc.BaseURL, Path: rc.Path, KeyParam: rc.KeyParam,
+				KeyField: rc.KeyField, Field: rc.Field},
+			ExistsField: cfg.DirectoryExistsField, StatusOKValues: cfg.DirectoryStatusOKValues,
 		})
 	}
-	d.Directory = directory.Instrument(dir, rec)
+	// Optional answer cache (off by default), above the telemetry: only the
+	// calls really sent to the directory are measured.
+	d.Directory = directory.Cached(directory.Instrument(dir, rec), cfg.DirectoryCacheTTL, cfg.DirectoryCacheMaxEntries)
 
 	// Mail.
 	if cfg.MailMode == "smtp" {

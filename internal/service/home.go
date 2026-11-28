@@ -29,14 +29,18 @@ const RejectedPageSize = 10
 
 // ActiveLicense describes the license of the current user.
 type ActiveLicense struct {
-	Since         time.Time
-	Until         *time.Time
-	LastUsage     *time.Time
-	PurgeAt       time.Time // date of removal if still unused
-	DurationLabel string
-	Source        string
-	Subscription  string
-	KnownInDB     bool
+	Since     time.Time
+	Until     *time.Time
+	LastUsage *time.Time
+	PurgeAt   time.Time // date of removal if still unused (not for an admin reservation)
+	// AdminReservedBy is the display name of the administrator who reserved
+	// the license ("" = not reserved): it then ends only at Until or by an
+	// administrator removal, and PurgeAt does not apply.
+	AdminReservedBy string
+	DurationLabel   string
+	Source          string
+	Subscription    string
+	KnownInDB       bool
 }
 
 // HomeView is everything the landing page needs.
@@ -107,6 +111,7 @@ func (s *Service) Home(ctx context.Context, user auth.Identity, rejectedPage int
 			if al.LastUsage == nil {
 				al.LastUsage = dbActive.LastUsageAt
 			}
+			al.AdminReservedBy = adminReserverName(dbActive)
 			if dbActive.RequestID != nil {
 				req, _ = s.DB.GetRequest(ctx, *dbActive.RequestID)
 			}

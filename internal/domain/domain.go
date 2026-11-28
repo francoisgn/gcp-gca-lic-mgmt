@@ -136,6 +136,10 @@ const (
 	PriorityNormal    = 0
 	PriorityBuffered  = 5  // directory-buffered users who end up queued keep their head start
 	PriorityMigration = 10 // users who lost their seat during a subscription rollover
+	// PriorityAdminReservation: licenses reserved by an administrator that
+	// lost their seat during a rollover (reservations alone exceed the new
+	// pool) are served before every other requeued user.
+	PriorityAdminReservation = 15
 )
 
 // BufferStage is the pipeline stage that timed out and must be retried.

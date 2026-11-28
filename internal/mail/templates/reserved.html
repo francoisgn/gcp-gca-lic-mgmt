@@ -1,0 +1,15 @@
+{{template "header" .}}
+<h1 style="font-family:Lato,Roboto,Arial,sans-serif;font-size:24px;margin:0 0 16px 0;color:#cdd6f4;">Your Gemini Code Assist license is reserved for you</h1>
+<p>Hello {{.Name}},</p>
+<p><strong>{{.ReservedBy}}</strong> reserved your Gemini Code Assist license for you. Nothing changes in your IDE: you keep the license you already have.</p>
+<table role="presentation" cellspacing="0" cellpadding="6" style="font-size:14px;margin:16px 0;background:#181825;border-radius:12px;width:100%;">
+<tr><td style="color:#a6adc8;">Assignment date</td><td>{{date .AssignDate}}</td></tr>
+<tr><td style="color:#a6adc8;">Planned end</td><td><strong>{{date .EndDate}}</strong>{{if .Extended}} (extended){{end}}</td></tr>
+</table>
+<h2 style="font-family:Lato,Roboto,Arial,sans-serif;font-size:18px;color:#b4befe;margin:24px 0 8px 0;">What changes</h2>
+<ul style="padding-left:20px;margin:0;">
+<li>The license is no longer removed after <strong>{{.UnusedDays}} days</strong> without usage.</li>
+<li>It ends on the planned end date, or earlier if an administrator removes it.</li>
+<li>The usage rules are unchanged: IDE usage only, command-line usage is forbidden.</li>
+</ul>
+{{template "footer" .}}

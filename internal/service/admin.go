@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/auth"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/domain"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/store"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/telemetry"
@@ -95,34 +96,100 @@ func (s *Service) Reject(ctx context.Context, admin string, requestID int64, rea
 // Manual assignment, removal and transfer
 // =============================================================================
 
-// AdminAssign assigns a license to a user without the form (source ADMIN).
+// AdminAssign is the "Assign / reserve" action: an administrator sets a
+// license aside for a user, without the form (source ADMIN).
+//
+//   - The user holds no license: one is assigned (queued if the pool is
+//     exhausted) and recorded as reserved by the administrator.
+//   - The user already holds a license (active record in the portal): nothing
+//     is assigned and Google is not called; the license becomes a reservation
+//     and its expiry is extended to now + duration when that is later (see
+//     adminReserveHeld). A record Google does not confirm stays listed as a
+//     deviation, to be resolved there.
+//
+// A license reserved by an administrator ends only at its expiry or by an
+// administrator removal (single, mass, source of a transfer).
 func (s *Service) AdminAssign(ctx context.Context, admin, email, duration string) (*FulfilResult, error) {
 	email, err := validEmail(email)
 	if err != nil {
 		return nil, err
 	}
-	req, err := s.adminRequest(ctx, admin, email, duration)
+	dur, err := s.adminDuration(duration)
 	if err != nil {
 		return nil, err
 	}
-	_ = s.DB.Audit(ctx, admin, "license.assign", email, map[string]any{"duration": duration})
+	// A current holder is a user with an active license in the portal: the
+	// database alone decides, Google is not called (not even read).
+	if _, err := s.DB.ActiveAssignment(ctx, email); err == nil {
+		return s.adminReserveHeld(ctx, admin, email, dur)
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	if snap, err := s.pool.Get(ctx); err == nil {
+		if _, ok := snap.Has(email); ok {
+			return nil, conflict("%s holds a license in Google that the portal does not know: back-port it first (Observability, deviations), then use \"Assign / reserve\".", email)
+		}
+	}
+	req, err := s.adminRequest(ctx, admin, email, dur)
+	if err != nil {
+		return nil, err
+	}
+	_ = s.DB.Audit(ctx, admin, "license.assign", email, map[string]any{"duration": duration, "admin_reserved": true})
 	jctx, cancel := s.jobCtx(ctx, telemetry.KindAdmin)
 	defer cancel()
 	return s.fulfil(jctx, req, domain.SourceAdmin, admin, domain.PriorityNormal)
 }
 
-// adminRequest creates (or reuses) the request backing an admin assignment.
-// A user already waiting (queue / pending admin) has their request reused.
-func (s *Service) adminRequest(ctx context.Context, admin, email, duration string) (*store.Request, error) {
+// adminDuration validates the duration chosen by an administrator.
+func (s *Service) adminDuration(duration string) (domain.Duration, error) {
 	dur, err := domain.ParseDuration(duration)
 	if err != nil || !s.Policy.AllowsDuration(dur) {
-		return nil, badRequest("Please select a valid duration.")
+		return "", badRequest("Please select a valid duration.")
 	}
-	if snap, err := s.pool.Get(ctx); err == nil {
-		if _, ok := snap.Has(email); ok {
-			return nil, conflict("%s already holds a license.", email)
+	return dur, nil
+}
+
+// adminReserveHeld turns the license a user already holds into an admin
+// reservation: database only, no Google call (it therefore works in shadow
+// mode). The expiry becomes max(current, now + duration) — never shortened —
+// and, when it is extended, the duration of the license becomes the chosen
+// one; the assignment date, source and provider are untouched. Audit
+// `license.reserve`, e-mail `license_reserved`.
+func (s *Service) adminReserveHeld(ctx context.Context, admin, email string, dur domain.Duration) (*FulfilResult, error) {
+	now := s.Now()
+	var before, after *store.Assignment
+	err := s.DB.Tx(ctx, func(q store.Q) error {
+		var err error
+		if before, after, err = q.AdminReserve(ctx, email, admin, dur, dur.AddTo(now), now); errors.Is(err, store.ErrNotFound) {
+			return conflict("%s does not hold a license anymore. Please try again.", email)
+		} else if err != nil {
+			return err
 		}
+		return q.Audit(ctx, admin, "license.reserve", email, map[string]any{
+			"duration": dur, "expires_before": before.ExpiresAt, "expires_at": after.ExpiresAt,
+			"extended": after.ExpiresAt.After(before.ExpiresAt), "already_admin_reserved": before.AdminReserved,
+		})
+	})
+	if err != nil {
+		return nil, err
 	}
+	res := &FulfilResult{Outcome: OutcomeAdminReserved, Assignment: after,
+		Message: fmt.Sprintf("%s already holds a license: it is now reserved by admin.", email)}
+	if after.RequestID != nil {
+		res.RequestID = *after.RequestID
+	}
+	res.EmailSent = s.notify(ctx, EvLicenseReserved, "reserved", email, "Your Gemini Code Assist license is reserved for you", reservedMail{
+		mailBase: s.base(email), ReservedBy: auth.Identity{Email: admin}.DisplayName(), AssignDate: after.AssignedAt,
+		EndDate: after.ExpiresAt, Extended: after.ExpiresAt.After(before.ExpiresAt), UnusedDays: s.Policy.UnusedDays,
+	}, after.RequestID)
+	return res, nil
+}
+
+// adminRequest creates (or reuses) the request backing an admin assignment
+// (manual assignment, transfer target): its license is recorded as reserved
+// by the administrator. A user already waiting (queue / pending admin) has
+// their request reused. The caller checked that the user holds no license.
+func (s *Service) adminRequest(ctx context.Context, admin, email string, dur domain.Duration) (*store.Request, error) {
 	now := s.Now()
 	open, err := s.DB.OpenRequestFor(ctx, email)
 	switch {
@@ -132,6 +199,7 @@ func (s *Service) adminRequest(ctx context.Context, admin, email, duration strin
 			return nil, err
 		}
 		req.Decision, req.DecidedAt, req.DecidedBy = ptr(domain.DecisionApproved), &now, &admin
+		req.AdminReservation = true
 		// Directory attributes are fetched for the inventory filters only (best effort).
 		dctx, cancel := context.WithTimeout(telemetry.WithKind(ctx, telemetry.KindAdmin), 3*time.Second)
 		if acc, err := s.Directory.Lookup(dctx, email); err == nil {
@@ -148,6 +216,7 @@ func (s *Service) adminRequest(ctx context.Context, admin, email, duration strin
 	// A queued request stays queued: if no seat is free its position is kept.
 	open.Duration = dur
 	open.Decision, open.DecidedAt, open.DecidedBy = ptr(domain.DecisionApproved), &now, &admin
+	open.AdminReservation = true
 	if open.Status != domain.ReqQueued {
 		open.Status = domain.ReqDraft
 	}
@@ -160,7 +229,8 @@ type UnassignResult struct {
 	Failed  map[string]string `json:"failed"`
 }
 
-// Unassign removes licenses (admin removal) and serves the queue.
+// Unassign removes licenses (admin removal) and serves the queue. It also
+// ends the licenses reserved by an administrator.
 func (s *Service) Unassign(ctx context.Context, admin string, emails []string) (*UnassignResult, error) {
 	var clean []string
 	for _, e := range emails {
@@ -193,6 +263,8 @@ func (s *Service) Unassign(ctx context.Context, admin string, emails []string) (
 // UnassignByFilter removes every license matching inventory criteria. The
 // caller passes the count it previewed: if the selection changed meanwhile
 // the operation is refused (protection against surprises in mass removal).
+// Licenses reserved by an administrator are removed like the others when
+// they match — except by the "unused" criterion, which never selects them.
 func (s *Service) UnassignByFilter(ctx context.Context, admin string, f store.InventoryFilter, expected int) (*UnassignResult, error) {
 	emails, err := s.DB.InventoryEmails(ctx, f, s.Policy.Accounts.ExternalSuffix, s.Now())
 	if err != nil {
@@ -207,6 +279,9 @@ func (s *Service) UnassignByFilter(ctx context.Context, admin string, f store.In
 
 // Transfer removes the license of one user and gives it to another one in a
 // single critical section, so the queue cannot take the released seat.
+// The license of the target is reserved by the administrator, as with
+// "Assign / reserve"; the source loses its license even when it was reserved.
+// A target who already holds a license is refused.
 func (s *Service) Transfer(ctx context.Context, admin, from, to, duration string) (*FulfilResult, error) {
 	from, err := validEmail(from)
 	if err != nil {
@@ -218,10 +293,17 @@ func (s *Service) Transfer(ctx context.Context, admin, from, to, duration string
 	if from == to {
 		return nil, badRequest("Source and target users must be different.")
 	}
+	dur, err := s.adminDuration(duration)
+	if err != nil {
+		return nil, err
+	}
 	if !s.holdsLicense(ctx, from) {
 		return nil, badRequest("%s does not hold a license.", from)
 	}
-	req, err := s.adminRequest(ctx, admin, to, duration)
+	if s.holdsLicense(ctx, to) {
+		return nil, conflict("%s already holds a license: a transfer cannot target a current holder. Use \"Assign / reserve\" to reserve that license for them.", to)
+	}
+	req, err := s.adminRequest(ctx, admin, to, dur)
 	if err != nil {
 		return nil, err
 	}
@@ -556,13 +638,7 @@ func (s *Service) Inventory(ctx context.Context, f store.InventoryFilter, offset
 			r.InGoogle = true
 			r.GoogleLastUsage = gu.RecentUsage
 		}
-		last := a.AssignedAt
-		for _, t := range []*time.Time{a.LastUsageAt, r.GoogleLastUsage, a.MigratedAt} {
-			if t != nil && t.After(last) {
-				last = *t
-			}
-		}
-		r.UnusedDays = int(now.Sub(last).Hours() / 24)
+		r.UnusedDays = int(now.Sub(lastActivity(a, r.GoogleLastUsage)).Hours() / 24)
 		v.Rows = append(v.Rows, r)
 	}
 	return v, nil
@@ -583,7 +659,7 @@ func (s *Service) Consumption(ctx context.Context, by string) (*ConsumptionView,
 		return nil, badRequest("Group by \"bu\" or \"gps\".")
 	}
 	days := s.Policy.UnusedDays
-	rows, err := s.DB.Consumption(ctx, by, s.Policy.Accounts.ExternalSuffix, s.Now().AddDate(0, 0, -days))
+	rows, err := s.DB.Consumption(ctx, by, s.Policy.Accounts.ExternalSuffix, store.UnusedSince(s.Now(), days))
 	if err != nil {
 		return nil, err
 	}

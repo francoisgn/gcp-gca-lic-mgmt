@@ -145,6 +145,8 @@ type LicenseMix struct {
 	Ineligible   int `json:"ineligible"`
 	CheckErrors  int `json:"checkErrors"`
 	NeverChecked int `json:"neverChecked"`
+	// AdminReserved: licenses reserved by an administrator ("Assign / reserve").
+	AdminReserved int `json:"adminReserved"`
 }
 
 // LicenseMixStats returns the license mix. externalSuffix is the local-part
@@ -156,8 +158,9 @@ func (q Q) LicenseMixStats(ctx context.Context, externalSuffix string) (LicenseM
 		count(*) FILTER (WHERE dir_check_result = 'CHANGED'),
 		count(*) FILTER (WHERE dir_check_result = 'INELIGIBLE'),
 		count(*) FILTER (WHERE dir_check_result = 'ERROR'),
-		count(*) FILTER (WHERE dir_checked_at IS NULL)
+		count(*) FILTER (WHERE dir_checked_at IS NULL),
+		count(*) FILTER (WHERE admin_reserved)
 		FROM license_assignments WHERE ended_at IS NULL`, strings.ToLower(externalSuffix)).
-		Scan(&m.Active, &m.External, &m.Changed, &m.Ineligible, &m.CheckErrors, &m.NeverChecked)
+		Scan(&m.Active, &m.External, &m.Changed, &m.Ineligible, &m.CheckErrors, &m.NeverChecked, &m.AdminReserved)
 	return m, err
 }

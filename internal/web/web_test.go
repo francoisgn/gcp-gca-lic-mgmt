@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"html/template"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +13,9 @@ import (
 
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/auth"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/config"
+	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/domain"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/jobs"
+	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/store"
 	"github.com/francoisgn/gcp-gca-lic-mgmt/internal/testenv"
 )
 
@@ -277,5 +281,226 @@ func TestShadowBadge(t *testing.T) {
 		if _, body := get(t, shadow, c.user, c.path); strings.Contains(body, badge) != c.admin {
 			t.Errorf("%s %s: shadow badge = %v, want %v", c.user, c.path, !c.admin, c.admin)
 		}
+	}
+}
+
+// Approval cards never show an empty error block: the directory reason when
+// there is one, a neutral notice otherwise ("Imported" for a request that did
+// not come from the form); missing escalation details read "Not provided".
+func TestApprovalCards(t *testing.T) {
+	ts, e := newServer(t)
+	ctx := context.Background()
+	pending, err := e.DB.PendingAdminRequests(ctx)
+	if err != nil || len(pending) < 2 {
+		t.Fatalf("pending = %d, %v", len(pending), err)
+	}
+	// An escalation sent before the reason became mandatory, whose directory
+	// answer was not recorded.
+	old := pending[0]
+	old.DirReason, old.EscReason, old.Answers = nil, nil, map[string]string{}
+	if err := e.DB.UpdateRequest(ctx, &old); err != nil {
+		t.Fatal(err)
+	}
+	// A request created by an importer.
+	now := e.Clock.Now()
+	imp := &store.Request{UserEmail: "imported.user@example.com", Status: domain.ReqDraft, Origin: "MIGRATION", Duration: "1M"}
+	if err := e.DB.CreateRequest(ctx, imp); err != nil {
+		t.Fatal(err)
+	}
+	imp.Status, imp.EscalatedAt = domain.ReqPendingAdmin, &now
+	if err := e.DB.UpdateRequest(ctx, imp); err != nil {
+		t.Fatal(err)
+	}
+
+	code, body := get(t, ts, "alex.martin@example.com", "/admin")
+	if code != 200 {
+		t.Fatalf("HTTP %d", code)
+	}
+	card := func(id int64) string {
+		_, rest, ok := strings.Cut(body, fmt.Sprintf(`data-request="%d"`, id))
+		if !ok {
+			t.Fatalf("no card for request %d", id)
+		}
+		c, _, _ := strings.Cut(rest, "</article>")
+		return c
+	}
+	for name, tc := range map[string]struct {
+		id        int64
+		want, not []string
+	}{
+		"with reason": {pending[1].ID,
+			[]string{`data-dir-answer="reason"`, template.HTMLEscapeString(*pending[1].DirReason), `<span class="user-text">` + template.HTMLEscapeString(*pending[1].EscReason)},
+			[]string{`data-dir-answer="none"`, "Not provided"}},
+		"old escalation": {old.ID,
+			[]string{`data-dir-answer="none">No directory answer recorded<`, `Reason:</span> <span class="text-faint">Not provided</span>`},
+			[]string{"alert--ko", "Imported"}},
+		"imported": {imp.ID,
+			[]string{`data-dir-answer="none">Imported<`, "Not provided · Not provided · Not provided"},
+			[]string{"alert--ko", "No directory answer recorded"}},
+	} {
+		c := card(tc.id)
+		for _, w := range tc.want {
+			if !strings.Contains(c, w) {
+				t.Errorf("%s: %q missing in\n%s", name, w, c)
+			}
+		}
+		for _, n := range tc.not {
+			if strings.Contains(c, n) {
+				t.Errorf("%s: unexpected %q", name, n)
+			}
+		}
+	}
+	if strings.Contains(card(old.ID), ":</span> </li>") {
+		t.Error("empty form answer displayed as a blank")
+	}
+}
+
+// "Assign / reserve" through the API and the pages: a current holder is
+// reserved (no error), the user page shows "Reserved by <admin>" instead of
+// the removal date, the inventory has the filter and the badge data, the
+// observability page the tile, and a transfer to a holder is refused.
+func TestAdminReservationPages(t *testing.T) {
+	ts, _ := newServer(t)
+	const admin, holder = "alex.martin@example.com", "olivia.brown@example.com"
+	post := func(path, body string) (int, map[string]any) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: auth.DevCookie, Value: admin})
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var v map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&v)
+		return resp.StatusCode, v
+	}
+	if _, body := get(t, ts, holder, "/"); !strings.Contains(body, "Removal if unused") || strings.Contains(body, "Reserved by") {
+		t.Fatal("standard license: the removal date must be shown")
+	}
+	if _, body := get(t, ts, admin, "/admin"); !strings.Contains(body, "Assign / reserve a license") ||
+		!strings.Contains(body, "already holds a license") || strings.Contains(body, "Assign a license") {
+		t.Error("admin page: action not renamed or help text missing")
+	}
+
+	code, v := post("/api/admin/assign", `{"email": "`+holder+`", "duration": "3M"}`)
+	if a, _ := v["assignment"].(map[string]any); code != 200 || v["outcome"] != "ADMIN_RESERVED" || a["adminReserved"] != true || a["adminReservedBy"] != admin {
+		t.Fatalf("assign / reserve on a holder: HTTP %d %v", code, v)
+	}
+	_, body := get(t, ts, holder, "/")
+	if !strings.Contains(body, "Reserved by Alex Martin") || strings.Contains(body, "Removal if unused") || strings.Contains(body, "Use it or lose it") {
+		t.Error("user page of a reserved license: want \"Reserved by Alex Martin\" instead of the purge date")
+	}
+	if code, v = post("/api/admin/inventory", `{"adminReserved": true}`); code != 200 || v["total"] != 1.0 {
+		t.Fatalf("reserved-by-admin filter: HTTP %d %v", code, v)
+	}
+	if row := v["rows"].([]any)[0].(map[string]any); row["userEmail"] != holder || row["adminReserved"] != true {
+		t.Fatalf("inventory row = %v", row)
+	}
+	if _, body = get(t, ts, admin, "/observability"); !strings.Contains(body, `id="kpi-admin-reserved"><div class="kpi__label">Reserved by admin</div><div class="kpi__value">1</div>`) {
+		t.Error("observability: tile \"Reserved by admin\" missing or wrong")
+	}
+	code, v = post("/api/admin/transfer", `{"from": "ethan.clark@example.com", "to": "`+holder+`", "duration": "1M"}`)
+	if msg, _ := v["error"].(string); code != http.StatusConflict || !strings.Contains(msg, "Assign / reserve") {
+		t.Fatalf("transfer to a holder: HTTP %d %v", code, v)
+	}
+}
+
+// Re-date from external grants: super administrators only; a plain call is a
+// dry run whatever its body, the apply is another route that needs the
+// confirmed number of changes.
+func TestRedateAPI(t *testing.T) {
+	ts, e := newServer(t)
+	ctx := context.Background()
+	const admin, super, adopted = "alex.martin@example.com", "super.admin@example.com", "ada.adopted@example.com"
+	post := func(user, path, body string) (int, map[string]any) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: auth.DevCookie, Value: user})
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var v map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&v)
+		return resp.StatusCode, v
+	}
+
+	// Without any external grant (the default): harmless, and it says so.
+	code, v := post(super, "/api/super/redate", "")
+	if code != 200 || v["applied"] != false || v["grants"] != 0.0 || v["changed"] != 0.0 || v["scope"] == "" || len(v["projection"].([]any)) != 15 {
+		t.Fatalf("dry run without grants: HTTP %d %v", code, v)
+	}
+
+	// One adopted license whose external grant is imported afterwards.
+	cur, err := e.DB.CurrentSubscription(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := e.Clock.Now()
+	lic := store.Assignment{UserEmail: adopted, SubscriptionID: cur.ID, Source: domain.SourceReconciled, Duration: "1M",
+		AssignedAt: now.AddDate(0, 0, -2), ExpiresAt: now.AddDate(0, 1, 0), LastUsageAt: &now, BackportedAt: &now}
+	if err := e.DB.InsertAssignment(ctx, &lic); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.DB.UpsertExternalGrant(ctx, store.ExternalGrant{UserEmail: adopted, AssignedAt: now.AddDate(0, -5, 0),
+		ExpiresAt: now.AddDate(0, 0, -1), Duration: "3M"}); err != nil {
+		t.Fatal(err)
+	}
+	duration := func() domain.Duration {
+		t.Helper()
+		a, err := e.DB.ActiveAssignment(ctx, adopted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Duration
+	}
+
+	// Refused to users and to administrators who are not super administrators.
+	for _, user := range []string{"jane.doe@example.com", admin} {
+		for _, call := range [][2]string{{"/api/super/redate", ""}, {"/api/super/redate/apply", `{"expected": 1}`}} {
+			if code, _ := post(user, call[0], call[1]); code != http.StatusForbidden {
+				t.Errorf("%s %s: HTTP %d, want 403", user, call[0], code)
+			}
+		}
+	}
+	// A plain call never applies, even when its body asks for it.
+	for _, body := range []string{"", `{}`, `{"apply": true, "expected": 1}`} {
+		code, v = post(super, "/api/super/redate", body)
+		day0 := v["projection"].([]any)[0].(map[string]any)
+		if code != 200 || v["applied"] != false || v["changed"] != 1.0 || day0["new"].(map[string]any)["expired"] != 1.0 ||
+			day0["current"].(map[string]any)["expired"] != 0.0 {
+			t.Fatalf("dry run %q: HTTP %d %v", body, code, v)
+		}
+	}
+	// The apply needs the confirmed number of changes, and the right one.
+	if code, _ = post(super, "/api/super/redate/apply", `{}`); code != http.StatusBadRequest {
+		t.Errorf("apply without expected: HTTP %d, want 400", code)
+	}
+	if code, _ = post(super, "/api/super/redate/apply", `{"expected": 2}`); code != http.StatusConflict {
+		t.Errorf("apply with a stale number: HTTP %d, want 409", code)
+	}
+	if duration() != "1M" {
+		t.Fatal("the license was re-dated by a dry run or a refused apply")
+	}
+	if code, v = post(super, "/api/super/redate/apply", `{"expected": 1}`); code != 200 || v["applied"] != true || v["changed"] != 1.0 || duration() != "3M" {
+		t.Fatalf("apply: HTTP %d %v, duration %s", code, v, duration())
+	}
+	if code, v = post(super, "/api/super/redate", ""); code != 200 || v["changed"] != 0.0 || v["unchanged"] != 1.0 {
+		t.Fatalf("dry run after the apply: HTTP %d %v", code, v)
+	}
+
+	// The panel is shown to super administrators only.
+	const panel = `id="redate-dry-run"`
+	if _, body := get(t, ts, super, "/observability"); !strings.Contains(body, panel) {
+		t.Error("observability: re-date panel missing for a super administrator")
+	}
+	if _, body := get(t, ts, admin, "/observability"); strings.Contains(body, panel) {
+		t.Error("observability: re-date panel shown to an administrator")
 	}
 }

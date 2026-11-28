@@ -196,6 +196,9 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 		}
 		a := &store.Assignment{UserEmail: email, SubscriptionID: cur.ID, RequestID: &r.ID, Source: src, Duration: "1M",
 			AssignedAt: at, ExpiresAt: domain.Duration("1M").AddTo(at), Site: r.DirSite, BusinessUnit: r.DirBusinessUnit, GPSCode: r.DirGPSCode}
+		if src == domain.SourceAdmin {
+			a.AssignedBy = ptr("alex.martin@example.com")
+		}
 		if err := s.DB.InsertAssignment(ctx, a); err != nil {
 			return err
 		}
@@ -259,6 +262,7 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 		}
 		r.EscalatedAt, r.EscDivision, r.EscEntity = ptr(ago(p.hours/24)), ptr("Powertrain"), ptr("Software Factory")
 		r.EscProject, r.EscComment = ptr("ADAS validation tooling"), ptr("I joined the team last month, my directory profile is not up to date yet.")
+		r.EscReason = ptr("I maintain the test benches of the validation tooling and review generated code every day.")
 		if err := s.DB.UpdateRequest(ctx, r); err != nil {
 			return err
 		}
@@ -271,6 +275,7 @@ func (s *Service) SeedDemo(ctx context.Context) error {
 		}
 		r.EscalatedAt, r.EscDivision, r.EscEntity = ptr(ago(0.3)), ptr("Engineering"), ptr("Partner team")
 		r.EscProject, r.EscComment = ptr("Payments API migration"), ptr("Contractor on a 3-month mission, sponsored by my manager.")
+		r.EscReason = ptr("The migration team works in pair programming with the assistant; I need the same tooling as my teammates.")
 		if err := s.DB.UpdateRequest(ctx, r); err != nil {
 			return err
 		}

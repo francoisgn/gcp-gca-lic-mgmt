@@ -35,10 +35,32 @@ func (q Q) AssignmentHistory(ctx context.Context, email string, limit int) ([]As
 func (q Q) InsertAssignment(ctx context.Context, a *Assignment) error {
 	return q.db.QueryRow(ctx, `INSERT INTO license_assignments
 		(user_email, subscription_id, request_id, source, assigned_by, duration, assigned_at, expires_at,
-		 last_usage_at, site, business_unit, gps_code, backported_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+		 last_usage_at, site, business_unit, gps_code, backported_at, admin_reserved, admin_reserved_by, admin_reserved_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
 		a.UserEmail, a.SubscriptionID, a.RequestID, a.Source, a.AssignedBy, a.Duration, a.AssignedAt, a.ExpiresAt,
-		a.LastUsageAt, a.Site, a.BusinessUnit, a.GPSCode, a.BackportedAt).Scan(&a.ID)
+		a.LastUsageAt, a.Site, a.BusinessUnit, a.GPSCode, a.BackportedAt,
+		a.AdminReserved, a.AdminReservedBy, a.AdminReservedAt).Scan(&a.ID)
+}
+
+// AdminReserve flags the active license of a user as reserved by an
+// administrator and extends its expiry to `until` when that is later (an
+// expiry is never shortened); `duration` then becomes the duration of the
+// license, the one its new expiry comes from. The flags of the directory
+// re-check are cleared: a reservation is not flagged. Returns the license
+// before and after, or ErrNotFound when the user has no active license.
+func (q Q) AdminReserve(ctx context.Context, email, admin string, duration domain.Duration, until, at time.Time) (before, after *Assignment, err error) {
+	if before, err = one[Assignment](ctx, q.db, `SELECT * FROM license_assignments
+		WHERE user_email=$1 AND ended_at IS NULL FOR UPDATE`, email); err != nil {
+		return nil, nil, err
+	}
+	after, err = one[Assignment](ctx, q.db, `UPDATE license_assignments SET
+		admin_reserved = true, admin_reserved_by = $2, admin_reserved_at = $3,
+		expires_at = GREATEST(expires_at, $4),
+		duration = CASE WHEN $4 > expires_at THEN $5 ELSE duration END,
+		drift_fields = '{}', drift_detected_at = NULL, ineligible_reason = NULL,
+		dir_check_result = CASE WHEN dir_check_result IN ('CHANGED','INELIGIBLE') THEN 'OK' ELSE dir_check_result END
+		WHERE id = $1 RETURNING *`, before.ID, admin, at, until, duration)
+	return before, after, err
 }
 
 // EndAssignment closes an assignment with a reason.
@@ -87,13 +109,37 @@ type InventoryFilter struct {
 	BusinessUnits  []string `json:"businessUnits"`
 	GPSCodes       []string `json:"gpsCodes"`
 	Sources        []string `json:"sources"`
-	UnusedDaysMin  int      `json:"unusedDaysMin"`  // no usage for at least N days
+	UnusedDaysMin  int      `json:"unusedDaysMin"`  // no activity for at least N days (see unusedSQL); never a reservation
 	ExpiresInDays  int      `json:"expiresInDays"`  // expires within N days (>0)
 	AssignedBefore string   `json:"assignedBefore"` // YYYY-MM-DD
 	AccountType    string   `json:"accountType"`    // "" | internal | external
 	// DirectoryCheck: CHANGED (directory data changed), INELIGIBLE (no longer
 	// eligible), ERROR (last check failed), UNCHECKED (never checked).
 	DirectoryCheck []string `json:"directoryCheck"`
+	AdminReserved  bool     `json:"adminReserved"` // only the licenses reserved by an administrator
+}
+
+// lastActivitySQL is the start of the "unused" counter of a license, as far
+// as the database knows it: the most recent of the assignment date, the
+// subscription rollover date and the last usage stored (GREATEST ignores
+// NULLs). It is the database side of the purge rule (service.lastActivity),
+// which also reads the last usage Google reports at that moment: a license
+// the purge keeps because of a database date is never "unused" here. The
+// stored usage follows Google's with the delay of the subscription refresh.
+// The verb is the column prefix ("" or "a.").
+const lastActivitySQL = `GREATEST(%[1]sassigned_at, %[1]smigrated_at, %[1]slast_usage_at)`
+
+// unusedSQL selects the licenses unused since the instant that follows it
+// (see UnusedSince). Licenses reserved by an administrator are never unused:
+// the purge does not remove them for lack of usage (service.purgeReason), so
+// the filter, the counters and the mass removal by criteria leave them out.
+const unusedSQL = `NOT %[1]sadmin_reserved AND ` + lastActivitySQL + ` <= `
+
+// UnusedSince returns the instant at or before which the last activity of a
+// license makes it unused for `days` days at `now` — the comparison of the
+// purge rule (now - last activity >= days x 24 h).
+func UnusedSince(now time.Time, days int) time.Time {
+	return now.Add(-time.Duration(days) * 24 * time.Hour)
 }
 
 // where builds the SQL predicate and arguments of a filter. externalSuffix
@@ -125,7 +171,10 @@ func (f InventoryFilter) where(now time.Time, externalSuffix string) (string, []
 		add("source = ANY(?)", f.Sources)
 	}
 	if f.UnusedDaysMin > 0 {
-		add("COALESCE(last_usage_at, assigned_at) <= ?", now.AddDate(0, 0, -f.UnusedDaysMin))
+		add(fmt.Sprintf(unusedSQL, "")+"?", UnusedSince(now, f.UnusedDaysMin))
+	}
+	if f.AdminReserved {
+		conds = append(conds, "admin_reserved")
 	}
 	if f.ExpiresInDays > 0 {
 		add("expires_at <= ?", now.AddDate(0, 0, f.ExpiresInDays))
@@ -182,7 +231,8 @@ type ConsumptionRow struct {
 
 // Consumption groups the active assignments by business unit (by = "bu") or
 // GPS code (by = "gps"). Unused and external use the inventory filter rules,
-// so a row and the inventory filtered on its key give the same numbers.
+// so a row and the inventory filtered on its key give the same numbers;
+// unusedSince comes from UnusedSince.
 func (q Q) Consumption(ctx context.Context, by, externalSuffix string, unusedSince time.Time) ([]ConsumptionRow, error) {
 	key, join, allowlisted := "a.business_unit", "", "false"
 	if by == "gps" {
@@ -191,7 +241,7 @@ func (q Q) Consumption(ctx context.Context, by, externalSuffix string, unusedSin
 		allowlisted = "bool_or(g.code IS NOT NULL)"
 	}
 	return many[ConsumptionRow](ctx, q.db, `SELECT `+key+` AS key, count(*)::int AS licenses,
-		(count(*) FILTER (WHERE COALESCE(a.last_usage_at, a.assigned_at) <= $1))::int AS unused,
+		(count(*) FILTER (WHERE `+fmt.Sprintf(unusedSQL, "a.")+`$1))::int AS unused,
 		(count(*) FILTER (WHERE $2 <> '' AND right(split_part(a.user_email, '@', 1), length($2::text)) = $2))::int AS external,
 		`+allowlisted+` AS allowlisted
 		FROM license_assignments a `+join+`
@@ -233,4 +283,45 @@ func (q Q) InventoryFacets(ctx context.Context) (Facets, error) {
 		COALESCE(array_agg(DISTINCT source), '{}')
 		FROM license_assignments WHERE ended_at IS NULL`).Scan(&f.Sites, &f.BusinessUnits, &f.Sources)
 	return f, err
+}
+
+// --- Re-date from external grants -------------------------------------------
+
+// LockAdoptedAssignments locks the active adopted (back-ported) licenses for
+// the rest of the transaction, so their dates cannot change between the
+// moment a re-date is computed and the moment it is written.
+func (q Q) LockAdoptedAssignments(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, `SELECT id FROM license_assignments
+		WHERE ended_at IS NULL AND backported_at IS NOT NULL ORDER BY id FOR UPDATE`)
+	return err
+}
+
+// Redate is the new dates and duration of one active license.
+type Redate struct {
+	ID         int64
+	AssignedAt time.Time
+	ExpiresAt  time.Time
+	Duration   domain.Duration
+}
+
+// RedateAssignments writes the dates and the duration of the given active
+// licenses in one statement and returns the number of licenses updated.
+// Nothing else is touched: the last usage, the rollover date and the
+// reservation flags are kept.
+func (q Q) RedateAssignments(ctx context.Context, changes []Redate) (int64, error) {
+	if len(changes) == 0 {
+		return 0, nil
+	}
+	ids := make([]int64, len(changes))
+	assigned := make([]time.Time, len(changes))
+	expires := make([]time.Time, len(changes))
+	durations := make([]string, len(changes))
+	for i, c := range changes {
+		ids[i], assigned[i], expires[i], durations[i] = c.ID, c.AssignedAt, c.ExpiresAt, string(c.Duration)
+	}
+	tag, err := q.db.Exec(ctx, `UPDATE license_assignments a
+		SET assigned_at = v.assigned_at, expires_at = v.expires_at, duration = v.duration
+		FROM unnest($1::bigint[], $2::timestamptz[], $3::timestamptz[], $4::text[]) AS v(id, assigned_at, expires_at, duration)
+		WHERE a.id = v.id AND a.ended_at IS NULL`, ids, assigned, expires, durations)
+	return tag.RowsAffected(), err
 }

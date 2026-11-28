@@ -141,9 +141,13 @@ func newer(a, b *store.Subscription) bool {
 }
 
 // migrate moves the active licenses of the previous subscription to the new
-// one. When the new pool is smaller, the most recent users keep their seat
-// (order of last usage, never-used licenses last); the others lose it, are
-// queued with the highest priority and receive an e-mail with their position.
+// one. When the new pool is smaller, the licenses reserved by an
+// administrator keep their seat first (oldest reservation first), then the
+// most recent users (order of last usage, never-used licenses last); the
+// others lose it, are queued with the highest priority and receive an e-mail
+// with their position. If the reservations alone exceed the new pool, the
+// newest ones are requeued too, ahead of everybody else, still as
+// reservations of the same administrator; the audit entry lists them.
 // Idempotent: a partial failure is completed by the next refresh (the old
 // subscription stays current until the switch succeeds).
 func (s *Service) migrate(ctx context.Context, from, to *store.Subscription) (moved, queued int, err error) {
@@ -169,6 +173,11 @@ func (s *Service) migrate(ctx context.Context, from, to *store.Subscription) (mo
 			}
 		}
 		sort.SliceStable(active, func(i, j int) bool {
+			if ri, rj := active[i].AdminReserved, active[j].AdminReserved; ri != rj {
+				return ri // admin reservations before every other license
+			} else if ri {
+				return adminReservedBefore(active[i], active[j]) // oldest reservation first
+			}
 			ui, uj := usage[active[i].UserEmail], usage[active[j].UserEmail]
 			if ui.IsZero() != uj.IsZero() {
 				return !ui.IsZero() // used before never used
@@ -194,7 +203,7 @@ func (s *Service) migrate(ctx context.Context, from, to *store.Subscription) (mo
 		var toAssign []store.Assignment
 		var keep []store.Assignment
 		var overflow []store.Assignment
-		for _, a := range active { // most recent usage first
+		for _, a := range active { // admin reservations, then most recent usage first
 			switch {
 			case already[a.UserEmail]:
 				keep = append(keep, a)
@@ -236,21 +245,53 @@ func (s *Service) migrate(ctx context.Context, from, to *store.Subscription) (mo
 			}
 			moved++
 		}
+		var lostReservations []string
 		for _, a := range overflow {
 			if err := s.requeueAfterRollover(ctx, a, now); err != nil {
 				return err
 			}
 			requeued = append(requeued, a)
 			queued++
+			if a.AdminReserved {
+				lostReservations = append(lostReservations, a.UserEmail)
+			}
 		}
-		return s.DB.Audit(ctx, "system", "subscription.migrate", to.ID,
-			map[string]any{"from": from.ID, "moved": moved, "requeued": queued})
+		details := map[string]any{"from": from.ID, "moved": moved, "requeued": queued}
+		if len(lostReservations) > 0 {
+			// The reservations alone exceed the new pool.
+			details["requeued_admin_reserved"] = lostReservations
+			slog.Warn("admin reservations requeued: they exceed the new pool", "subscription", to.ID, "count", len(lostReservations))
+		}
+		return s.DB.Audit(ctx, "system", "subscription.migrate", to.ID, details)
 	})
 	return moved, queued, err
 }
 
+// adminReservedBefore orders two admin reservations: the oldest reservation
+// first (then the oldest license), so that the newest ones are the ones
+// requeued when the reservations alone exceed a smaller pool.
+func adminReservedBefore(a, b store.Assignment) bool {
+	at := func(x store.Assignment) time.Time {
+		if x.AdminReservedAt != nil {
+			return *x.AdminReservedAt
+		}
+		return x.AssignedAt
+	}
+	if ta, tb := at(a), at(b); !ta.Equal(tb) {
+		return ta.Before(tb)
+	}
+	if !a.AssignedAt.Equal(b.AssignedAt) {
+		return a.AssignedAt.Before(b.AssignedAt)
+	}
+	return a.ID < b.ID
+}
+
 // requeueAfterRollover ends an assignment that did not fit in the new pool
-// and puts its owner at the head of the waiting list.
+// and puts its owner at the head of the waiting list. An admin reservation
+// stays one: its request carries the flag and the administrator (as the
+// approver, without a decision date: it is not a new decision), so the
+// license is recorded as reserved by the same administrator when it is
+// served again, and it is queued ahead of the other requeued users.
 func (s *Service) requeueAfterRollover(ctx context.Context, a store.Assignment, now time.Time) error {
 	_ = s.Credentials.Revoke(ctx, a.UserEmail)
 	return s.DB.Tx(ctx, func(q store.Q) error {
@@ -263,10 +304,16 @@ func (s *Service) requeueAfterRollover(ctx context.Context, a store.Assignment, 
 		}
 		req.QueuedAt = &now
 		req.DirSite, req.DirBusinessUnit, req.DirGPSCode = a.Site, a.BusinessUnit, a.GPSCode
+		priority := domain.PriorityMigration
+		if by := adminReservedBy(a); by != nil {
+			req.AdminReservation = true
+			req.Decision, req.DecidedBy = ptr(domain.DecisionApproved), by
+			priority = domain.PriorityAdminReservation
+		}
 		if err := q.UpdateRequest(ctx, req); err != nil {
 			return err
 		}
-		_, err := q.Enqueue(ctx, req.ID, a.UserEmail, domain.PriorityMigration, now)
+		_, err := q.Enqueue(ctx, req.ID, a.UserEmail, priority, now)
 		return err
 	})
 }
@@ -356,6 +403,21 @@ func (s *Service) reconcile(ctx context.Context, cur *store.Subscription) (strin
 		return nil
 	}()
 	return summary, err
+}
+
+// adminReservedBy returns the administrator of an admin reservation (the one
+// who reserved it, otherwise the one who provided the license), nil when the
+// license is not reserved.
+func adminReservedBy(a store.Assignment) *string {
+	switch {
+	case !a.AdminReserved:
+		return nil
+	case a.AdminReservedBy != nil && *a.AdminReservedBy != "":
+		return a.AdminReservedBy
+	case a.AssignedBy != nil && *a.AssignedBy != "":
+		return a.AssignedBy
+	}
+	return nil
 }
 
 // maxIAMChanges bounds the group changes of one reconciliation; the rest is

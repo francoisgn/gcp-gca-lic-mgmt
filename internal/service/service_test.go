@@ -17,6 +17,9 @@ import (
 
 var ctx = context.Background()
 
+// escReason is a valid escalation reason (10 to 1000 characters).
+const escReason = "Needed for the project"
+
 func mustOutcome(t *testing.T, res *service.FulfilResult, want service.FulfilOutcome) {
 	t.Helper()
 	if res == nil {
@@ -148,11 +151,11 @@ func TestEscalation(t *testing.T) {
 		t.Fatal("incomplete escalation accepted")
 	}
 	if _, err := e.Svc.Escalate(ctx, e.User("someone.else@example.com"), dir.RequestID,
-		service.EscalationInput{Division: "D", Entity: "E", Project: "P"}); err == nil {
+		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err == nil {
 		t.Fatal("escalation of another user's request accepted")
 	}
 	if _, err := e.Svc.Escalate(ctx, e.User("anna.ko@example.com"), dir.RequestID,
-		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Comment: "please"}); err != nil {
+		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason, Comment: "please"}); err != nil {
 		t.Fatal(err)
 	}
 	v, _ := e.Svc.Home(ctx, e.User("anna.ko@example.com"), 1)
@@ -170,7 +173,7 @@ func TestEscalation(t *testing.T) {
 	}
 	dir, _ = e.Request(t, "anna.ko@example.com")
 	if _, err := e.Svc.Escalate(ctx, e.User("anna.ko@example.com"), dir.RequestID,
-		service.EscalationInput{Division: "D", Entity: "E", Project: "P"}); err != nil {
+		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := e.Svc.Approve(ctx, "alex.martin@example.com", dir.RequestID)
