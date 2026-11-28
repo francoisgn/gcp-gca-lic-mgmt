@@ -46,6 +46,9 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 - Flaky tests under the race detector on busy CI runners: realistic time budgets in the test environment (the timeout tests use hanging calls, not short budgets).
 - *Publish wiki* no longer fails while the wiki repository does not exist: it warns and skips.
 
+### Security
+- OpenTelemetry modules raised to v1.47.0 (`go.opentelemetry.io/otel`, `/trace`, `/metric`): fixes GO-2026-6974, reachable through the Google client libraries and the tracker HTTP client, and GO-2026-6975.
+
 ## [0.1.0-alpha.1] - 2026-10-12
 
 First alpha: complete feature set, validated with the simulators (fake Google API, simulated enterprise directory) — **not yet run against the real Google APIs and directory**.
