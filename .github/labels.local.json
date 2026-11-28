@@ -1,0 +1,9 @@
+[
+  { "name": "from-fork", "color": "5319e7", "description": "Change made in a fork, reported upstream as a notice (AGENTS.md)" },
+  { "name": "status: needs-triage", "color": "fbca04", "description": "Not triaged yet" },
+  { "name": "status: needs-info", "color": "d4c5f9", "description": "Triage is waiting for an answer from the reporter" },
+  { "name": "status: accepted", "color": "0e8a16", "description": "Upstream will implement it, or welcomes a pull request" },
+  { "name": "status: declined", "color": "b60205", "description": "Not taken upstream; the reason is in the issue" },
+  { "name": "type: bug", "color": "d73a4a", "description": "Something does not behave as documented" },
+  { "name": "type: feature", "color": "1d76db", "description": "New capability, setting or adaptation point" }
+]

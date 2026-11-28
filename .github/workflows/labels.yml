@@ -1,0 +1,45 @@
+name: Labels
+
+# Creates or updates the labels listed in .github/labels.local.json. Never deletes a label.
+on:
+  push:
+    branches: [master]
+    paths: [.github/labels.local.json, .github/workflows/labels.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: labels
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const labels = JSON.parse(fs.readFileSync('.github/labels.local.json', 'utf8'));
+            const { owner, repo } = context.repo;
+            for (const label of labels) {
+              const fields = { name: label.name, color: label.color, description: (label.description || '').slice(0, 100) };
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: label.name });
+                await github.rest.issues.updateLabel({ owner, repo, ...fields });
+                core.info(`updated: ${label.name}`);
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                await github.rest.issues.createLabel({ owner, repo, ...fields });
+                core.info(`created: ${label.name}`);
+              }
+            }
