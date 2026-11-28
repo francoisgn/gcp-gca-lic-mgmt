@@ -87,7 +87,7 @@ flowchart LR
 
 | Variable | Default | Effect |
 |---|---|---|
-| `enable_load_balancer` | `false` | creates the address, managed certificate, URL map, proxies, serverless NEGs, backend services and the maintenance service |
+| `enable_load_balancer` | `false` | creates the address, one managed certificate per domain, URL map, proxies, serverless NEGs, backend services and the maintenance service |
 | `lb_domain` | | host name of the portal (required with the load balancer); also the default `BASE_URL` |
 | `lb_umbrella_domain` | | optional second host name on the same load balancer (an umbrella portal the license portal is published under) |
 | `maintenance_portal` / `maintenance_umbrella` | `false` | route that domain to the maintenance pages |
@@ -102,6 +102,8 @@ Switching an existing deployment:
 1. `terraform apply` with `enable_load_balancer = true` and `lb_domain`. Terraform creates the load balancer first, then updates `gcalm-web` (the `run.app` URL stops answering at that moment).
 2. Create the DNS `A` record of each domain to `terraform output load_balancer` → `ip_address`. The managed certificate becomes active once the record resolves (allow up to an hour): plan the switch accordingly, or lower the DNS TTL beforehand.
 3. Open `https://<lb_domain>`: SSO, then the portal. `BASE_URL` (links in e-mails) follows `lb_domain` unless `base_url` is set.
+
+**Certificates and domain changes.** Each domain has its own Google-managed certificate (`gcalm-lb-<hash of the domain>`), all attached to the HTTPS proxy. Adding `lb_umbrella_domain` to a running deployment only **adds** a certificate: the plan shows one certificate to create and the proxy updated in place, and `lb_domain` keeps being served by its active certificate while the new one is provisioned (create its DNS record right after the apply). Removing a domain removes its certificate only. Changing the name of a domain creates the certificate of the new name, which is served once provisioned; the other domain is not affected. A plan that **replaces the certificate of a domain you did not change** is not expected: stop and check before applying, the domain would be without a valid certificate during the provisioning (up to an hour). One known case: a deployment created with **both** domains from a revision earlier than this design holds a single certificate for the two; its first apply replaces it by two new ones — run it in a maintenance window, or first remove `lb_umbrella_domain` (apply), then add it back (apply).
 
 ### Maintenance pages
 

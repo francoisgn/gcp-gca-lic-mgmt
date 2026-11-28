@@ -200,22 +200,31 @@ resource "google_compute_global_address" "lb" {
   depends_on = [google_project_service.apis]
 }
 
-# Google-managed certificate. The name follows the domains so that a change
-# creates the new certificate before the old one is released.
+# Google-managed certificates: ONE PER DOMAIN, all attached to the HTTPS
+# proxy. Adding, changing or removing a domain therefore never touches the
+# certificate that serves another one: with a single certificate for all the
+# domains, adding the umbrella domain replaced it, and the proxy served a
+# certificate still being provisioned (HTTPS down on the existing domain until
+# then; create_before_destroy does not help, the proxy follows the new one).
+# The name follows the domain so that a changed domain creates its new
+# certificate before the old one is released.
 resource "google_compute_managed_ssl_certificate" "lb" {
-  count = local.lb_count
-  name  = "gcalm-lb-${substr(sha1(join(",", local.lb_domains)), 0, 8)}"
+  for_each = { for name, host in local.lb_hosts : name => host.domain }
+  name     = "gcalm-lb-${substr(sha1(each.value), 0, 8)}"
   managed {
-    domains = local.lb_domains
+    domains = [each.value]
   }
   lifecycle {
     create_before_destroy = true
-    precondition {
-      condition     = var.lb_domain != ""
-      error_message = "lb_domain is required when enable_load_balancer = true."
-    }
   }
   depends_on = [google_project_service.apis]
+}
+
+# The certificate of a deployment created with the portal domain alone keeps
+# its name and its address: nothing to do, nothing replaced.
+moved {
+  from = google_compute_managed_ssl_certificate.lb[0]
+  to   = google_compute_managed_ssl_certificate.lb["portal"]
 }
 
 resource "google_compute_url_map" "lb" {
@@ -244,7 +253,18 @@ resource "google_compute_target_https_proxy" "lb" {
   count            = local.lb_count
   name             = "gcalm-lb"
   url_map          = google_compute_url_map.lb[0].id
-  ssl_certificates = [google_compute_managed_ssl_certificate.lb[0].id]
+  ssl_certificates = [for name in sort(keys(local.lb_hosts)) : google_compute_managed_ssl_certificate.lb[name].id]
+
+  lifecycle {
+    precondition {
+      condition     = var.lb_domain != ""
+      error_message = "lb_domain is required when enable_load_balancer = true."
+    }
+    precondition {
+      condition     = var.lb_umbrella_domain != var.lb_domain
+      error_message = "lb_umbrella_domain must differ from lb_domain (leave it empty when there is no umbrella domain)."
+    }
+  }
 }
 
 resource "google_compute_global_forwarding_rule" "https" {
