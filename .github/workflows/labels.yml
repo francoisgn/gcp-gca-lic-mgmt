@@ -7,8 +7,7 @@ on:
     paths: [.github/labels.local.json, .github/workflows/labels.yml]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: labels
