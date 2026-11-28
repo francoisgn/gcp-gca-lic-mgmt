@@ -203,6 +203,11 @@ make lint      # gofmt + go vet
 before opening a pull request. More in [Local development](docs/wiki/Local-Development.md) and
 [Testing](docs/wiki/Testing.md); see also [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md).
 
+**Running a fork?** Tell upstream what you change in it: a bug fixed, a rule adjusted, something that was hard to
+adapt. Open a [fork notice](https://github.com/francoisgn/gcp-gca-lic-mgmt/issues/new?template=fork-change.yml)
+with the intent, no code required; it is triaged here and what helps every adopter is taken upstream, so your fork
+carries one patch less. Coding agents working in a fork do it for you, as described in [AGENTS.md](AGENTS.md).
+
 ## License
 
 [Apache License 2.0](LICENSE). Google, Google Cloud, Gemini and Gemini Code Assist are trademarks of Google LLC;

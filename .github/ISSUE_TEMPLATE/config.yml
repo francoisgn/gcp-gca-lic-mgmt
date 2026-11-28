@@ -1,0 +1,6 @@
+# Security flaws never go through a public issue (SECURITY.md, private reporting).
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security flaw (private)
+    url: https://github.com/francoisgn/gcp-gca-lic-mgmt/security/advisories/new
+    about: Never publish a flaw in an issue.
