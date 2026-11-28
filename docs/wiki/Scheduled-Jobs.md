@@ -17,11 +17,11 @@ Locally (`INPROCESS_SCHEDULER=true`) the same jobs run on tickers inside the pro
 
 ## Read-only shadow mode
 
-With `GCP_READ_ONLY_SHADOW=true` every job still runs on its schedule and reads Google; the writes to Google are logged, audited (`shadow_skip`) and skipped, and a skipped write changes nothing in the database (see [[Functional Specification]], *Read-only shadow mode*).
+With `GCP_READ_ONLY_SHADOW=true` every job still runs on its schedule and reads Google; the writes to Google are logged, audited (`shadow_skip`) and skipped, and a skipped write records no license change — only its audit entry (see [[Functional Specification]], *Read-only shadow mode*).
 
 | Job | In shadow mode |
 |---|---|
-| `buffer-retry` | Retries the pending entries: one that reaches a write ends its request as failed (no further retry). Still re-sends failed e-mails. |
+| `buffer-retry` | Retries nothing: the pending entries are kept as they are (request, attempts and reserved seat untouched) and retried once the mode is switched off — `entries=N map[SHADOW_KEPT:N] emails_resent=M (read-only shadow mode, N kept)`. Still re-sends failed e-mails. |
 | `queue` | Serves nobody: `served=0 buffered=0 failed=0 (read-only shadow mode, N waiting)`. The waiting list is kept. |
 | `subscription-refresh` | Lists and stores the orders, switches to the newest active order (database records moved with their dates, nobody assigned or requeued), records the deviations and the last usage, stores the seat counters. The IAM bundle group is compared, not changed: `iam_shadow_skipped=N`. |
 | `purge` | Computes what is due, removes nothing, sends no e-mail: `expired=0 unused=0 failed=0 shadow_skipped=N`. |

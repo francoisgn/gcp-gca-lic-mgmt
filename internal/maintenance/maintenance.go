@@ -126,9 +126,14 @@ func Handler(o Options) http.Handler {
 		pages[normalizeHost(h)] = portalPage
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	// A plain handler, not a ServeMux: the mux redirects the paths it cleans
+	// (repeated slashes, dot segments) before any handler runs, and a
+	// maintenance answer is a 503 whatever the path.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			_, _ = w.Write([]byte("ok"))
+			return
+		}
 		p, ok := pages[normalizeHost(r.Host)]
 		if !ok {
 			p = genericPage
@@ -145,7 +150,6 @@ func Handler(o Options) http.Handler {
 		}
 		_ = tmpl.Execute(w, p)
 	})
-	return mux
 }
 
 // normalizeHost lowercases a host name and drops the port and a trailing dot.
