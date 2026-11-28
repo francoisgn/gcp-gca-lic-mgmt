@@ -133,55 +133,6 @@ async function toPng(browser, svg, out) {
   await page.close();
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const check = args.includes('--check');
-  const outArg = args.indexOf('--out');
-  const target = outArg >= 0 ? path.resolve(args[outArg + 1]) : DOCS;
-  const outDir = path.join(BUILD, 'out');
-  fs.mkdirSync(outDir, { recursive: true });
-  fs.mkdirSync(target, { recursive: true });
-
-  const seeds = JSON.parse(fs.readFileSync(path.join(HERE, 'seeds.json'), 'utf8'));
-  const { chromium } = loadPlaywright();
-  const srv = await serve(await bundle());
-  const browser = await chromium.launch();
-  const written = [];
-  let drift = 0;
-  try {
-    const page = await browser.newPage();
-    page.on('pageerror', (e) => { throw e; });
-    await page.goto(`http://127.0.0.1:${srv.address().port}/`);
-    await page.waitForFunction(() => window.EX);
-    for (const { name, image } of SCENES) {
-      const file = path.join(HERE, `${name}.spec.cjs`);
-      delete require.cache[file];
-      const sk = require(file);
-      sk.elements.forEach((e, i) => { e.id = e.id || `${e.type}-${i}`; });
-      const raw = await page.evaluate(exportScene, {
-        name, pinned: seeds[name] || [],
-        sk: { elements: sk.elements, background: sk.background, padding: sk.padding },
-      });
-      const { svg, json } = postProcess(sk, raw.svg, raw.json);
-      const scene = path.join(outDir, `${name}.excalidraw`);
-      const img = path.join(outDir, `${name}.${image}`);
-      fs.writeFileSync(scene, json);
-      if (image === 'svg') fs.writeFileSync(img, svg);
-      else await toPng(browser, svg, img);
-      written.push(scene, img);
-    }
-    drift = await sync(browser, written, target, check);
-  } finally {
-    await browser.close();
-    srv.close();
-  }
-  if (check && drift) {
-    console.error(`${drift} file(s) differ from the render: run "npm run render" and commit the result (see README.md).`);
-    process.exit(1);
-  }
-
-}
-
 // PNG bytes depend on the browser build (encoder settings); pixels are what matters.
 async function samePixels(browser, a, b) {
   const page = await browser.newPage();
@@ -242,7 +193,8 @@ async function main() {
   let drift = 0;
   try {
     const page = await browser.newPage();
-    page.on('pageerror', (e) => { throw e; });
+    const pageErrors = [];
+    page.on('pageerror', (e) => pageErrors.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/`);
     await page.waitForFunction(() => window.EX);
     for (const { name, image } of SCENES) {
@@ -262,6 +214,7 @@ async function main() {
       else await toPng(browser, svg, img);
       written.push(scene, img);
     }
+    if (pageErrors.length) throw new Error(`error(s) in the page: ${pageErrors.join('; ')}`);
     drift = await sync(browser, written, target, check);
   } finally {
     await browser.close();
@@ -271,45 +224,6 @@ async function main() {
     console.error(`${drift} file(s) differ from the render: run "npm run render" and commit the result (see README.md).`);
     process.exit(1);
   }
-
-}
-
-// PNG bytes depend on the browser build (encoder settings); pixels are what matters.
-async function samePixels(browser, a, b) {
-  const page = await browser.newPage();
-  const uri = (f) => `data:image/png;base64,${fs.readFileSync(f).toString('base64')}`;
-  const same = await page.evaluate(async (uris) => {
-    const data = [];
-    for (const u of uris) {
-      const img = new Image();
-      img.src = u;
-      await img.decode();
-      const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
-      const ctx = c.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      data.push({ w: c.width, h: c.height, px: ctx.getImageData(0, 0, c.width, c.height).data });
-    }
-    const [x, y] = data;
-    return x.w === y.w && x.h === y.h && x.px.every((v, i) => v === y.px[i]);
-  }, [uri(a), uri(b)]);
-  await page.close();
-  return same;
-}
-
-async function compare(browser, written) {
-  let drift = 0;
-  for (const f of written) {
-    const committed = path.join(DOCS, path.basename(f));
-    const rel = path.relative(process.cwd(), committed);
-    let verdict = 'DIFFERENT';
-    if (fs.existsSync(committed)) {
-      if (fs.readFileSync(committed).equals(fs.readFileSync(f))) verdict = 'identical';
-      else if (f.endsWith('.png') && await samePixels(browser, committed, f)) verdict = 'identical pixels (other PNG encoding)';
-    }
-    console.log(`${verdict}: ${rel}`);
-    if (verdict === 'DIFFERENT') drift++;
-  }
-  return drift;
 }
 
 main().catch((e) => { console.error(e.message || e); process.exit(1); });
