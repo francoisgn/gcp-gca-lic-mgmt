@@ -75,6 +75,10 @@ func (s *Service) RetryBuffer(ctx context.Context) (string, error) {
 	}
 	counts := map[string]int{}
 	for _, e := range entries {
+		if s.Shadow() && e.Stage != domain.StageDirectory {
+			counts[shadowKept]++ // see retryEntry
+			continue
+		}
 		outcome, err := s.retryEntry(ctx, e)
 		if err != nil {
 			slog.Error("buffer retry", "email", e.UserEmail, "err", err)
@@ -90,8 +94,15 @@ func (s *Service) RetryBuffer(ctx context.Context) (string, error) {
 	if counts[string(OutcomeAssigned)] > 0 || counts[string(OutcomeQueued)] > 0 {
 		s.kickQueue()
 	}
-	return fmt.Sprintf("entries=%d %v emails_resent=%d", len(entries), counts, mails), nil
+	summary := fmt.Sprintf("entries=%d %v emails_resent=%d", len(entries), counts, mails)
+	if kept := counts[shadowKept]; kept > 0 {
+		summary += fmt.Sprintf(" (read-only shadow mode, %d kept)", kept)
+	}
+	return summary, nil
 }
+
+// shadowKept is the outcome of a buffer entry left as it is in shadow mode.
+const shadowKept = "SHADOW_KEPT"
 
 // RetryBufferEntry retries one entry on demand (admin "retry now").
 func (s *Service) RetryBufferEntry(ctx context.Context, admin string, id int64) (string, error) {
@@ -104,6 +115,9 @@ func (s *Service) RetryBufferEntry(ctx context.Context, admin string, id int64) 
 	}
 	if e.Status != domain.BufferPending {
 		return "", conflict("This entry is not pending anymore.")
+	}
+	if s.Shadow() && e.Stage != domain.StageDirectory {
+		return "", conflict(ShadowSkipMessage + " The entry is kept and retried once the mode is switched off.")
 	}
 	_ = s.DB.Audit(ctx, admin, "buffer.retry", e.UserEmail, map[string]any{"entry": id, "stage": e.Stage})
 	return s.retryEntry(telemetry.WithKind(ctx, telemetry.KindAdmin), *e)
@@ -128,6 +142,15 @@ func (s *Service) retryEntry(ctx context.Context, e store.BufferEntry) (string, 
 			}
 			return q.ResolveBuffer(ctx, req.ID, domain.BufferAbandoned, now)
 		})
+	}
+
+	if s.Shadow() {
+		// Resuming the pipeline needs a write to Google. A request that was
+		// in flight before the shadow mode is not ended by it: the request,
+		// its buffer entry (no attempt counted) and its seat reservation stay
+		// as they are, and the retry resumes once the mode is switched off.
+		// Callers check before calling; this is the last line of defence.
+		return shadowKept, nil
 	}
 
 	jctx, cancel := s.jobCtx(ctx, kind)

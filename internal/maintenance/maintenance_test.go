@@ -21,6 +21,8 @@ func TestHandlerStatus(t *testing.T) {
 	h := Handler(Options{RetryAfter: 90 * time.Second})
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/"}, {"GET", "/admin"}, {"GET", "/static/app.css"}, {"POST", "/api/requests"}, {"POST", "/healthz"},
+		// Paths a ServeMux would redirect (301/307) instead of serving.
+		{"GET", "/admin//settings"}, {"POST", "/api//requests"}, {"GET", "/a/../b"}, {"GET", "/healthz/"}, {"GET", "//healthz"},
 	} {
 		w := do(t, h, c.method, "portal.example.com", c.path)
 		if w.Code != http.StatusServiceUnavailable {
@@ -36,6 +38,9 @@ func TestHandlerStatus(t *testing.T) {
 	w := do(t, h, "GET", "portal.example.com", "/healthz")
 	if w.Code != http.StatusOK || w.Body.String() != "ok" || w.Header().Get("Retry-After") != "" {
 		t.Fatalf("/healthz = %d %q", w.Code, w.Body.String())
+	}
+	if w := do(t, h, "HEAD", "portal.example.com", "/healthz"); w.Code != http.StatusOK {
+		t.Fatalf("HEAD /healthz = %d", w.Code)
 	}
 	if w := do(t, h, "HEAD", "portal.example.com", "/"); w.Code != http.StatusServiceUnavailable || w.Body.Len() != 0 {
 		t.Fatalf("HEAD / = %d, %d bytes", w.Code, w.Body.Len())

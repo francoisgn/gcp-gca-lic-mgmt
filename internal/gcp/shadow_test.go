@@ -85,6 +85,17 @@ func TestToOrder(t *testing.T) {
 		t.Fatalf("cancelled order = %+v", cancelled)
 	}
 
+	// Mixed: the active line item carries no subscription window. The expired
+	// window of a cancelled line item must not date the order (it would make
+	// an order that still has an active line item look ended).
+	mixed := toOrder(&procurementpb.Order{Name: "billingAccounts/X/orders/4",
+		LineItems:          []*procurementpb.LineItem{item("services/b.example/standardOffers/seats", false)},
+		CancelledLineItems: []*procurementpb.LineItem{item("services/c.example/standardOffers/old", true)}})
+	if mixed.Cancelled || mixed.Start != nil || mixed.End != nil || mixed.AutoRenew || len(mixed.Offers) != 2 ||
+		mixed.Offer != "services/b.example/standardOffers/seats" || !mixed.ActiveAt(end.AddDate(1, 0, 0)) {
+		t.Fatalf("mixed order = %+v", mixed)
+	}
+
 	if empty := toOrder(&procurementpb.Order{Name: "billingAccounts/X/orders/3"}); !empty.Cancelled || empty.Offer != "" || empty.Start != nil {
 		t.Fatalf("empty order = %+v", empty)
 	}

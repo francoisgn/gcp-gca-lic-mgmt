@@ -12,6 +12,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -116,6 +117,12 @@ func (l *Links) validate() error {
 		host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 		if u.Scheme != "https" || host == "" {
 			return fmt.Errorf("links.%s: %q is not an absolute https URL", f.key, *f.value)
+		}
+		// net/url checks that the port is made of digits, not its range.
+		if port := u.Port(); port != "" {
+			if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+				return fmt.Errorf("links.%s: %q has an invalid port (1 to 65535)", f.key, *f.value)
+			}
 		}
 		for _, d := range placeholderDomains {
 			if host == d || strings.HasSuffix(host, "."+d) {

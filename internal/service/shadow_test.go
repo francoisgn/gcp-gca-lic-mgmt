@@ -108,7 +108,7 @@ func TestShadowMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustOutcome(t, res, service.OutcomeFailed)
-	if !strings.Contains(res.Message, "shadow mode") {
+	if !strings.Contains(res.Message, "shadow mode") || !strings.Contains(res.Message, "Nothing was granted") {
 		t.Fatalf("message = %q", res.Message)
 	}
 	if _, err := e.DB.ActiveAssignment(ctx, "c.user@example.com"); !errors.Is(err, store.ErrNotFound) {
@@ -357,5 +357,56 @@ func TestSubscriptionsHistory(t *testing.T) {
 	h = history()
 	if len(h) != 2 || h[next].State != "INACTIVE" || h[old.ID].SeatsLastKnown != 3 || h[next].SeatsLastKnown != 5 {
 		t.Fatalf("history after narrowing the detection = %+v", h)
+	}
+}
+
+// A request buffered before the shadow mode was switched on is resumed after
+// it is switched off: meanwhile the retry job and "retry now" leave the
+// request, its buffer entry (attempts included) and its seat untouched.
+func TestShadowKeepsBufferedRequests(t *testing.T) {
+	const who = "nina.slow@example.com" // the first assign call hangs
+	e := testenv.New(t, 1)
+	_, res := e.Request(t, who)
+	mustOutcome(t, res, service.OutcomeBuffered)
+	entry, err := e.DB.PendingBuffer(ctx, who)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mails := len(e.Mails.To(who))
+	sh := e.ShadowService()
+
+	for i := 0; i < 2; i++ {
+		summary, err := sh.RetryBuffer(ctx)
+		if err != nil || !strings.Contains(summary, "read-only shadow mode") {
+			t.Fatalf("retry #%d = %q %v", i+1, summary, err)
+		}
+	}
+	_, err = sh.RetryBufferEntry(ctx, shadowAdmin, entry.ID)
+	wantConflict(t, err, "retry now")
+
+	req, err := e.DB.GetRequest(ctx, entry.RequestID)
+	if err != nil || req.Status != domain.ReqBuffered || req.ReservedAt == nil || req.CompletedAt != nil || req.FailureReason != nil {
+		t.Fatalf("request after the shadow retries = %+v %v", req, err)
+	}
+	kept, err := e.DB.PendingBuffer(ctx, who)
+	if err != nil || kept.ID != entry.ID || kept.Attempts != entry.Attempts || kept.Stage != entry.Stage {
+		t.Fatalf("buffer entry = %+v %v, want %+v untouched", kept, err, entry)
+	}
+	if n, _ := e.DB.ReservedSeats(ctx, 0); n != 1 {
+		t.Fatalf("reserved seats = %d, want 1", n)
+	}
+	if got := len(e.Mails.To(who)); got != mails {
+		t.Fatalf("%d e-mail(s) sent by a retry that did nothing", got-mails)
+	}
+	if got := googleUsers(t, e); len(got) != 0 {
+		t.Fatalf("google users = %v", got)
+	}
+
+	// Shadow mode off: the next retry completes the request.
+	if _, err := e.Svc.RetryBuffer(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.DB.ActiveAssignment(ctx, who); err != nil {
+		t.Fatalf("buffered request not resumed after the shadow mode: %v", err)
 	}
 }

@@ -61,6 +61,7 @@ func TestMissingDirectoryKeyRejected(t *testing.T) {
 func TestReadOnlyShadowDefault(t *testing.T) {
 	t.Setenv("APP_ENV", "dev")
 	t.Setenv("SETTINGS_FILE", "../../config/settings.dev.yaml")
+	t.Setenv("GCP_READ_ONLY_SHADOW", "") // not inherited from the caller's environment
 	if c, err := Load(); err != nil || c.ReadOnlyShadow {
 		t.Fatalf("default: shadow=%v err=%v", c != nil && c.ReadOnlyShadow, err)
 	}
