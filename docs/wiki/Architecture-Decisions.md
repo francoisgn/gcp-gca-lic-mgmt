@@ -1,6 +1,6 @@
 # Architecture decisions (ADR)
 
-Short records of the structuring choices. Status: ✅ accepted · 🟠 to confirm with the platform / security teams.
+Short records of the structuring choices. Status: ✅ accepted · 🟠 to review with your platform / security teams.
 
 ## ADR-01 — Go, server-rendered UI, no front-end build ✅
 - **Context**: small team, a handful of screens, long-lived internal tool.
@@ -8,7 +8,7 @@ Short records of the structuring choices. Status: ✅ accepted · 🟠 to confir
 - **Consequences**: no npm supply chain in production, trivial container (distroless), strict CSP possible (no inline script). Rich client interactions are limited to what vanilla JS does comfortably — enough for a progressive form, tables and charts.
 
 ## ADR-02 — One image: a Cloud Run service for the portal, Cloud Run jobs for the scheduled tasks ✅
-- **Decision** (0.1.0-alpha.2, aligned with the target architecture): `gcalm-web` (behind IAP) is a Cloud Run service; each scheduled task is a Cloud Run job `gcalm-<name>` running `gcalm job <name>`, executed by Cloud Scheduler.
+- **Decision** (0.1.0-alpha.2): `gcalm-web` (behind IAP) is a Cloud Run service; each scheduled task is a Cloud Run job `gcalm-<name>` running `gcalm job <name>`, executed by Cloud Scheduler.
 - **Why jobs**: no HTTP endpoint to protect for the jobs, one execution = one log stream and one status, retries by Cloud Run, timeouts up to hours, rollout of the same image as the portal.
 - **Cost**: ~450 short executions a day (two jobs every 7 minutes) — a few euros a month; a container start per run is acceptable for background work.
 - **Kept**: `APP_MODE=worker` (HTTP job endpoints with OIDC) for platforms without Cloud Run jobs. **Rejected**: GKE — not justified.

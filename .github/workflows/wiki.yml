@@ -6,12 +6,11 @@ name: Publish wiki
 # GitHub only creates the wiki repository at that moment.
 on:
   push:
-    branches: [master, main]
+    branches: [master]
     paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: wiki
@@ -19,9 +18,15 @@ concurrency:
 
 jobs:
   publish:
+    name: Publish wiki
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push to the wiki repository
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Mirror docs/wiki to the wiki repository
         env:
           # A fine-grained token with "contents: write" can be stored as

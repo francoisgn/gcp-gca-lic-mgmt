@@ -1,12 +1,12 @@
 // Package directory talks to the enterprise directory (ED): given an e-mail it
 // returns the account status, the attachment site, the business unit and the
-// GPS code. The GPS code drives the automatic approval (see policy).
+// role code. The role code drives the automatic approval (see policy).
 //
 // API contract (implemented by the real ED adapter and by the simulator):
 //
 //	GET {base}/v1/accounts?email=jane.doe@example.com
 //	Authorization: Bearer {api key}
-//	200 {"email":"jane.doe@example.com","status":"OK","site":"PRS","businessUnit":"412","gpsCode":"a3f09c1e"}
+//	200 {"email":"jane.doe@example.com","status":"OK","site":"S01","businessUnit":"412","roleCode":"a3f09c1e"}
 //	404 unknown account
 //
 // The same client optionally authenticates with an OAuth2 client-credentials
@@ -34,9 +34,9 @@ import (
 type Account struct {
 	Email        string `json:"email"`
 	Status       string `json:"status"`       // OK | KO
-	Site         string `json:"site"`         // attachment site trigram
-	BusinessUnit string `json:"businessUnit"` // 3 digits
-	GPSCode      string `json:"gpsCode"`      // 8 hexadecimal characters
+	Site         string `json:"site"`         // site code (free text)
+	BusinessUnit string `json:"businessUnit"` // business unit code (free text)
+	RoleCode     string `json:"roleCode"`     // 8 hexadecimal characters
 }
 
 // Client looks accounts up.
@@ -91,7 +91,7 @@ type HTTPOptions struct {
 	// static APIKey is sent as bearer token.
 	OAuth2 OAuth2Options
 	// RoleCode resolves the role code with a second call (empty Path = the
-	// role code is read in the person answer, field Fields.GPSCode).
+	// role code is read in the person answer, field Fields.RoleCode).
 	RoleCode RoleCodeOptions
 	// ExistsField, when set, names a field of the person answer that must not
 	// be empty: an answer without it means "not found" (directories answering
@@ -113,10 +113,10 @@ type RoleCodeOptions struct {
 }
 
 // Fields maps the directory JSON answer to Account. Dotted paths reach
-// nested objects ("profile.gpsCode"); a numeric segment indexes a list
+// nested objects ("profile.roleCode"); a numeric segment indexes a list
 // ("value.0.status").
 type Fields struct {
-	Status, Site, BusinessUnit, GPSCode string
+	Status, Site, BusinessUnit, RoleCode string
 }
 
 // HTTPClient calls a directory exposing the contract above.
@@ -136,7 +136,7 @@ func NewHTTPClient(opts HTTPOptions) *HTTPClient {
 		opts.EmailParam = "email"
 	}
 	if opts.Fields == (Fields{}) {
-		opts.Fields = Fields{Status: "status", Site: "site", BusinessUnit: "businessUnit", GPSCode: "gpsCode"}
+		opts.Fields = Fields{Status: "status", Site: "site", BusinessUnit: "businessUnit", RoleCode: "roleCode"}
 	}
 	opts.BaseURL = strings.TrimRight(opts.BaseURL, "/")
 	if opts.RoleCode.BaseURL == "" {
@@ -187,7 +187,7 @@ func (c *HTTPClient) Lookup(ctx context.Context, email string) (Account, error) 
 		BusinessUnit: pick(doc, f.BusinessUnit),
 	}
 	if c.opts.RoleCode.Path == "" {
-		acc.GPSCode = pick(doc, f.GPSCode)
+		acc.RoleCode = pick(doc, f.RoleCode)
 		return acc, nil
 	}
 	// Second call: the person answer only holds a key of the role code. A
@@ -209,7 +209,7 @@ func (c *HTTPClient) Lookup(ctx context.Context, email string) (Account, error) 
 		}
 		return Account{}, &UnavailableError{Op: "role code lookup", Err: err}
 	}
-	acc.GPSCode = pick(rdoc, c.opts.RoleCode.Field)
+	acc.RoleCode = pick(rdoc, c.opts.RoleCode.Field)
 	return acc, nil
 }
 

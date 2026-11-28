@@ -303,7 +303,7 @@ func (s *Service) requeueAfterRollover(ctx context.Context, a store.Assignment, 
 			return err
 		}
 		req.QueuedAt = &now
-		req.DirSite, req.DirBusinessUnit, req.DirGPSCode = a.Site, a.BusinessUnit, a.GPSCode
+		req.DirSite, req.DirBusinessUnit, req.DirRoleCode = a.Site, a.BusinessUnit, a.RoleCode
 		priority := domain.PriorityMigration
 		if by := adminReservedBy(a); by != nil {
 			req.AdminReservation = true

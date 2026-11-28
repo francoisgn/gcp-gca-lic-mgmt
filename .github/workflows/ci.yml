@@ -1,47 +1,58 @@
 # =============================================================================
 # CI — fast feedback, nothing run twice, nothing run for nothing.
 #
-#   changes ──┬─▶ lint      gofmt · go vet · staticcheck · govulncheck      (Go changed)
-#             ├─▶ test      unit + integration on PostgreSQL, -race, coverage (Go changed)
-#             ├─▶ terraform fmt · init · validate                            (Terraform changed)
-#             └─▶ image     buildx with GitHub cache → GHCR on master / tags (Go or Docker changed)
-#   secrets   gitleaks on the pushed commits                                  (always)
-#   ci-ok     single required check for branch protection                    (always)
+#   changes ──┬─▶ lint      gofmt · go mod tidy · go vet · staticcheck · govulncheck (Go changed)
+#             ├─▶ test      unit + integration on PostgreSQL, -race, coverage        (Go changed)
+#             ├─▶ terraform fmt · init · validate                                   (Terraform changed)
+#             └─▶ image     buildx with GitHub cache → GHCR on master / tags        (Go or Docker changed)
+#   hygiene   actionlint · zizmor · shellcheck · hadolint · markdownlint            (always, ~1 min)
+#   secrets   gitleaks on the commits of the push or of the pull request            (always)
+#   ci-ok     single required check for branch protection                           (always)
+#
+# Triggers: every pull request (same repository, forks, Dependabot), pushes to
+# master, version tags, manual runs. A branch is checked through its pull
+# request, so no commit is tested twice — and no job is ever skipped on the
+# pull request event: a skipped "CI OK" would satisfy a required check and hide
+# the result of another run on the same commit.
 #
 # Efficiency: path filters, Go module + build cache (setup-go), Docker layer
-# cache (type=gha), superseded runs cancelled, jobs in parallel. Same-repo
-# branches run on push; pull requests only run for forks (no duplicates).
+# cache (type=gha), superseded pull request runs cancelled, jobs in parallel.
+# Actions are pinned by commit SHA (Dependabot bumps the SHA and the comment).
+# The weekly scan for new vulnerabilities is in security.yml.
 # =============================================================================
 name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [master]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
     name: Detect changes
-    # Pull requests from the same repository are already covered by push.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # paths-filter lists the files of the pull request
     outputs:
       # Manual runs and release tags skip the filter: everything runs.
       go: ${{ steps.filter.outputs.go || 'true' }}
       terraform: ${{ steps.filter.outputs.terraform || 'true' }}
       image: ${{ steps.filter.outputs.image || 'true' }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: dorny/paths-filter@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
         with:
@@ -66,16 +77,25 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: "1.26" # latest 1.26.x patch (security fixes)
+          persist-credentials: false
+      # The cache only speeds up lint and tests: the published image is built
+      # by Docker from the sources, never from this cache.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 # zizmor: ignore[cache-poisoning]
+        with:
+          go-version: "1.26" # the minor of go.mod, latest patch (security fixes)
           check-latest: true
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)
           if [ -n "$unformatted" ]; then echo "::error::gofmt needed on: $unformatted"; exit 1; fi
+      - name: go mod tidy
+        run: go mod tidy -diff
       - name: go vet
         run: go vet ./...
       - name: staticcheck
@@ -88,6 +108,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:16-alpine
@@ -103,10 +126,12 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://gcalm:gcalm@localhost:5432/gcalm_test?sslmode=disable
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: "1.26" # latest 1.26.x patch (security fixes)
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 # zizmor: ignore[cache-poisoning]
+        with:
+          go-version: "1.26" # the minor of go.mod, latest patch (security fixes)
           check-latest: true
       - name: go test -race
         # -p 1: integration tests share one database.
@@ -122,7 +147,7 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: coverage
@@ -135,12 +160,19 @@ jobs:
     needs: changes
     if: needs.changes.outputs.terraform == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: deploy/terraform
     steps:
-      - uses: actions/checkout@v6
-      - uses: hashicorp/setup-terraform@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
       - name: terraform fmt
         run: terraform fmt -check -recursive
       - name: terraform validate
@@ -157,15 +189,18 @@ jobs:
       needs.lint.result != 'failure' && needs.test.result != 'failure' &&
       needs.lint.result != 'cancelled' && needs.test.result != 'cancelled'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
-      packages: write
+      packages: write # push to GHCR (master and tags); read-only on fork and Dependabot pull requests
     env:
-      PUSH: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v') }}
+      PUSH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/metadata-action@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
           images: ghcr.io/${{ github.repository }}
@@ -174,13 +209,13 @@ jobs:
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=raw,value=latest,enable={{is_default_branch}}
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: env.PUSH == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: ${{ env.PUSH == 'true' }}
@@ -190,26 +225,67 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  hygiene:
+    name: Workflows, scripts, docs
+    # Cheap linters, pinned, not path-filtered. Each one runs even if the
+    # previous one fails: one run gives every finding.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Workflows · actionlint
+        if: ${{ !cancelled() }}
+        run: docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12 -color
+      - name: Workflows · zizmor
+        if: ${{ !cancelled() }}
+        run: pipx run zizmor==1.33.1 --offline --min-severity low .github/workflows
+      - name: Shell scripts · shellcheck
+        if: ${{ !cancelled() }}
+        run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
+      - name: Dockerfile · hadolint
+        if: ${{ !cancelled() }}
+        run: docker run --rm -i hadolint/hadolint:v2.15.1 hadolint --failure-threshold warning - < Dockerfile
+      - name: Markdown · dead anchors and broken tables
+        if: ${{ !cancelled() }}
+        run: npx --yes markdownlint-cli2@0.24.2
+
   secrets:
     name: Secret scan
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks reads the list of the pull request's commits
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+          persist-credentials: false
+      # Reviewed false positives are listed in .gitleaksignore.
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   ci-ok:
     name: CI OK
-    # Single status to require in branch protection: green when every job
-    # succeeded or was legitimately skipped by the path filters.
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
-    needs: [changes, lint, test, terraform, image, secrets]
+    # Single status to require in branch protection. It always runs — it is
+    # never skipped, so it cannot pass by default — and is green only when
+    # every job succeeded or was legitimately skipped by the path filters.
+    if: always()
+    needs: [changes, lint, test, terraform, image, hygiene, secrets]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
     steps:
       - name: Check job results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo '${{ toJSON(needs) }}' | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$RESULTS"
+          # The jobs that are not path-filtered must have run.
+          jq -e '.changes.result == "success" and .hygiene.result == "success" and .secrets.result == "success"' <<<"$RESULTS" >/dev/null
+          jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")' <<<"$RESULTS" >/dev/null

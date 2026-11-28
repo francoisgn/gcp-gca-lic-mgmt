@@ -140,7 +140,7 @@ func TestQueue(t *testing.T) {
 // Functional KO => escalation => approval (source ADMIN) / rejection history.
 func TestEscalation(t *testing.T) {
 	e := testenv.New(t, 2)
-	for _, email := range []string{"john.ko@example.com", "emma.nogps@example.com", "max.ghost@example.com"} {
+	for _, email := range []string{"john.ko@example.com", "emma.norole@example.com", "max.ghost@example.com"} {
 		dir, _ := e.Request(t, email)
 		if dir.Outcome != domain.DirFunctionalKO {
 			t.Fatalf("%s: outcome %s", email, dir.Outcome)

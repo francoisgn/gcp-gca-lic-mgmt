@@ -1,6 +1,6 @@
 package service_test
 
-// Integration tests of the v1.1 rules: external accounts, GPS allowlist,
+// Integration tests of the v1.1 rules: external accounts, role-code allowlist,
 // notifications, monthly directory re-check.
 
 import (
@@ -35,15 +35,15 @@ func events(list []store.Notification) []string {
 	return out
 }
 
-// External accounts (firstname.lastname.ext@) are never approved
+// External accounts (name.external@) are never approved
 // automatically, but an administrator can approve them.
 func TestExternalAccounts(t *testing.T) {
 	e := testenv.New(t, 3)
-	dir, res := e.Request(t, "anna.dupont.ext@example.com")
+	dir, res := e.Request(t, "anna.reed.external@example.com")
 	if res != nil || dir.Outcome != domain.DirFunctionalKO || dir.Reason != service.ExternalReason {
 		t.Fatalf("external: outcome=%s reason=%q", dir.Outcome, dir.Reason)
 	}
-	if _, err := e.Svc.Escalate(ctx, e.User("anna.dupont.ext@example.com"), dir.RequestID,
+	if _, err := e.Svc.Escalate(ctx, e.User("anna.reed.external@example.com"), dir.RequestID,
 		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
@@ -67,31 +67,31 @@ func TestExternalAccounts(t *testing.T) {
 	}
 }
 
-// Only GPS codes of the allowlist (database, managed by admins) are approved
+// Only role codes of the allowlist (database, managed by admins) are approved
 // automatically.
-func TestGPSAllowlist(t *testing.T) {
+func TestRoleCodeAllowlist(t *testing.T) {
 	e := testenv.New(t, 3)
-	dir, _ := e.Request(t, "tom.badgps@example.com")
+	dir, _ := e.Request(t, "tom.badrole@example.com")
 	if dir.Outcome != domain.DirFunctionalKO || !strings.Contains(dir.Reason, "not in the list") {
 		t.Fatalf("outcome=%s reason=%q", dir.Outcome, dir.Reason)
 	}
-	if _, err := e.Svc.AddGPSCodes(ctx, "alex.martin@example.com", "zz-not-a-code", ""); err == nil {
+	if _, err := e.Svc.AddRoleCodes(ctx, "alex.martin@example.com", "zz-not-a-code", ""); err == nil {
 		t.Fatal("invalid code accepted")
 	}
-	n, err := e.Svc.AddGPSCodes(ctx, "alex.martin@example.com", "0BADC0DE, a3f09c1e", "Team X")
+	n, err := e.Svc.AddRoleCodes(ctx, "alex.martin@example.com", "0BADC0DE, a3f09c1e", "Team X")
 	if err != nil || n != 1 { // a3f09c1e already present
 		t.Fatalf("added=%d err=%v", n, err)
 	}
-	if err := e.Svc.ExitRequest(ctx, e.User("tom.badgps@example.com"), dir.RequestID); err != nil {
+	if err := e.Svc.ExitRequest(ctx, e.User("tom.badrole@example.com"), dir.RequestID); err != nil {
 		t.Fatal(err)
 	}
-	_, res := e.Request(t, "tom.badgps@example.com")
+	_, res := e.Request(t, "tom.badrole@example.com")
 	mustOutcome(t, res, service.OutcomeAssigned)
 
-	if err := e.Svc.RemoveGPSCode(ctx, "alex.martin@example.com", "0badc0de"); err != nil {
+	if err := e.Svc.RemoveRoleCode(ctx, "alex.martin@example.com", "0badc0de"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Svc.RemoveGPSCode(ctx, "alex.martin@example.com", "0badc0de"); err == nil {
+	if err := e.Svc.RemoveRoleCode(ctx, "alex.martin@example.com", "0badc0de"); err == nil {
 		t.Fatal("removing an unknown code succeeded")
 	}
 }
@@ -188,13 +188,13 @@ func TestDirectoryRecheck(t *testing.T) {
 		t.Fatalf("first check: %+v", a.DirCheckResult)
 	}
 
-	// The GPS code changed in the directory since the assignment.
-	exec(`UPDATE license_assignments SET gps_code = 'ffffffff' WHERE user_email = 'anniv.user@example.com'`)
+	// The role code changed in the directory since the assignment.
+	exec(`UPDATE license_assignments SET role_code = 'ffffffff' WHERE user_email = 'anniv.user@example.com'`)
 	if res, err := e.Svc.RecheckUser(ctx, "alex.martin@example.com", "anniv.user@example.com"); err != nil || res != service.CheckChanged {
 		t.Fatalf("changed: %s %v", res, err)
 	}
 	inv, _ := e.Svc.Inventory(ctx, store.InventoryFilter{DirectoryCheck: []string{"CHANGED"}}, 0)
-	if inv.Total != 1 || inv.Rows[0].DriftFields[0] != "gps_code" {
+	if inv.Total != 1 || inv.Rows[0].DriftFields[0] != "role_code" {
 		t.Fatalf("changed filter: %+v", inv.Rows)
 	}
 	// The administrator accepts the new values.
@@ -207,7 +207,7 @@ func TestDirectoryRecheck(t *testing.T) {
 
 	// The code is removed from the allowlist: no longer eligible.
 	a, _ = e.DB.ActiveAssignment(ctx, "anniv.user@example.com")
-	if err := e.Svc.RemoveGPSCode(ctx, "alex.martin@example.com", *a.GPSCode); err != nil {
+	if err := e.Svc.RemoveRoleCode(ctx, "alex.martin@example.com", *a.RoleCode); err != nil {
 		t.Fatal(err)
 	}
 	if res, _ := e.Svc.RecheckUser(ctx, "alex.martin@example.com", "anniv.user@example.com"); res != service.CheckIneligible {
@@ -275,7 +275,7 @@ func TestCredentialsReconciliation(t *testing.T) {
 	}
 }
 
-// Consumption by business unit and GPS code (display only) matches the
+// Consumption by business unit and role code (display only) matches the
 // inventory filtered on the same key; the inventory is served by pages.
 func TestConsumption(t *testing.T) {
 	e := testenv.New(t, 10)
@@ -283,8 +283,8 @@ func TestConsumption(t *testing.T) {
 		_, res := e.Request(t, fmt.Sprintf("dev%d.user@example.com", i))
 		mustOutcome(t, res, service.OutcomeAssigned)
 	}
-	dir, _ := e.Request(t, "anna.dupont.ext@example.com")
-	if _, err := e.Svc.Escalate(ctx, e.User("anna.dupont.ext@example.com"), dir.RequestID,
+	dir, _ := e.Request(t, "anna.reed.external@example.com")
+	if _, err := e.Svc.Escalate(ctx, e.User("anna.reed.external@example.com"), dir.RequestID,
 		service.EscalationInput{Division: "D", Entity: "E", Project: "P", Reason: escReason}); err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestConsumption(t *testing.T) {
 	}
 	mustOutcome(t, res, service.OutcomeAssigned)
 
-	for _, by := range []string{"bu", "gps"} {
+	for _, by := range []string{"bu", "role_code"} {
 		v, err := e.Svc.Consumption(ctx, by)
 		if err != nil || v.Total != 7 || len(v.Rows) == 0 {
 			t.Fatalf("%s: %+v %v", by, v, err)
@@ -305,10 +305,10 @@ func TestConsumption(t *testing.T) {
 				t.Fatalf("%s: license without directory data", by)
 			}
 			f := store.InventoryFilter{BusinessUnits: []string{*r.Key}}
-			if by == "gps" {
-				f = store.InventoryFilter{GPSCodes: []string{strings.ToUpper(*r.Key)}}
+			if by == "role_code" {
+				f = store.InventoryFilter{RoleCodes: []string{strings.ToUpper(*r.Key)}}
 				if !r.Allowlisted {
-					t.Errorf("gps %s: simulator codes are in the allowlist", *r.Key)
+					t.Errorf("role code %s: simulator codes are in the allowlist", *r.Key)
 				}
 			}
 			inv, err := e.Svc.Inventory(ctx, f, 0)
@@ -334,7 +334,7 @@ func TestConsumption(t *testing.T) {
 	// Pages: most recent first, no overlap, nothing lost.
 	seen := map[string]bool{}
 	for offset := 0; offset < 7; offset += 3 {
-		rows, total, err := e.DB.Inventory(ctx, store.InventoryFilter{}, ".ext", e.Clock.Now(), 3, offset)
+		rows, total, err := e.DB.Inventory(ctx, store.InventoryFilter{}, ".external", e.Clock.Now(), 3, offset)
 		if err != nil || total != 7 {
 			t.Fatalf("offset %d: total=%d %v", offset, total, err)
 		}
@@ -361,8 +361,8 @@ func TestBackport(t *testing.T) {
 	e := testenv.New(t, 10)
 	now := e.Clock.Now()
 	old, used := now.AddDate(0, -2, 0), now.AddDate(0, 0, -3)
-	for _, u := range []string{"kim.legacy@example.com", "ann.legacy.ext@example.com", "bob.ghost@example.com",
-		"eva.edslow@example.com", "tom.badgps@example.com"} {
+	for _, u := range []string{"kim.legacy@example.com", "ann.legacy.external@example.com", "bob.ghost@example.com",
+		"eva.edslow@example.com", "tom.badrole@example.com"} {
 		if err := e.Fake.Seed(u, old, &used); err != nil {
 			t.Fatal(err)
 		}
@@ -385,7 +385,7 @@ func TestBackport(t *testing.T) {
 	}
 	a, err := e.DB.ActiveAssignment(ctx, "kim.legacy@example.com")
 	if err != nil || a.Source != domain.SourceReconciled || a.BackportedAt == nil || a.IneligibleReason != nil ||
-		a.BusinessUnit == nil || a.GPSCode == nil || a.DirCheckResult == nil || *a.DirCheckResult != service.CheckOK ||
+		a.BusinessUnit == nil || a.RoleCode == nil || a.DirCheckResult == nil || *a.DirCheckResult != service.CheckOK ||
 		a.AssignedAt.Sub(old).Abs() > time.Millisecond || a.LastUsageAt == nil || a.LastUsageAt.Sub(used).Abs() > time.Millisecond {
 		t.Fatalf("back-ported record: %+v %v", a, err)
 	}
@@ -409,13 +409,13 @@ func TestBackport(t *testing.T) {
 		t.Fatal("back-ported without a directory check")
 	}
 
-	// All the others at once: external, unknown, GPS code outside the allowlist
+	// All the others at once: external, unknown, role code outside the allowlist
 	// are back-ported and flagged; the directory failure stays pending.
 	res, err := e.Svc.BackportAll(ctx, "alex.martin@example.com")
 	if err != nil || res.Backported != 0 || res.Flagged != 3 || res.Pending != 1 || res.Remaining != 1 {
 		t.Fatalf("backport all: %+v %v", res, err)
 	}
-	for _, u := range []string{"ann.legacy.ext@example.com", "bob.ghost@example.com", "tom.badgps@example.com"} {
+	for _, u := range []string{"ann.legacy.external@example.com", "bob.ghost@example.com", "tom.badrole@example.com"} {
 		if a, err := e.DB.ActiveAssignment(ctx, u); err != nil || a.IneligibleReason == nil || a.BackportedAt == nil {
 			t.Errorf("%s: %+v %v", u, a, err)
 		}
@@ -444,7 +444,7 @@ func TestBackport(t *testing.T) {
 			t.Errorf("step %s = %s, want %s", st.ID, st.State, want[st.ID])
 		}
 	}
-	if v, _ = e.Svc.Home(ctx, e.User("tom.badgps@example.com"), 1); v.Steps[4].State != domain.StepKO || v.Steps[4].Hint == "" {
+	if v, _ = e.Svc.Home(ctx, e.User("tom.badrole@example.com"), 1); v.Steps[4].State != domain.StepKO || v.Steps[4].Hint == "" {
 		t.Errorf("directory step of a flagged user: %+v", v.Steps[4])
 	}
 }
@@ -647,7 +647,7 @@ func TestUnusedFilterFollowsPurgeRule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		emails, err := e.DB.InventoryEmails(ctx, f, ".ext", e.Clock.Now())
+		emails, err := e.DB.InventoryEmails(ctx, f, ".external", e.Clock.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

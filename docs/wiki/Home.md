@@ -9,8 +9,8 @@ Self-service portal managing **Gemini Code Assist Standard / Enterprise** licens
 | Area | Capabilities |
 |---|---|
 | **Users** | Landing page showing the state of *their* license · progressive request form · waiting list / buffer position · rejection history · an e-mail at every step · feedback to the team |
-| **Automation** | Automatic assignment (training + directory GPS code in the allowlist + free seat; never for external accounts) · removal after 7 days without usage · removal at expiry · subscription renewal detection and license migration · retries of timed-out operations every 7 min · monthly directory re-check of every license |
-| **Admins** | Escalation approval / rejection · manual assignment · atomic transfer · criteria-based mass removal · waiting list and buffer management · GPS codes allowlist · e-mail journal |
+| **Automation** | Automatic assignment (training + directory role code in the allowlist + free seat; never for external accounts) · removal after 7 days without usage · removal at expiry · subscription renewal detection and license migration · retries of timed-out operations every 7 min · monthly directory re-check of every license |
+| **Admins** | Escalation approval / rejection · manual assignment · atomic transfer · criteria-based mass removal · waiting list and buffer management · role-code allowlist · e-mail journal |
 | **Observability** | Subscription, waterfall of license flows, queue / buffer depth, deviations with Google, external licenses (count and %), directory drift, inventory, technical KPIs (directory errors, response times, timeouts, app access vs Google calls) |
 
 ## Read next
@@ -26,7 +26,7 @@ Self-service portal managing **Gemini Code Assist Standard / Enterprise** licens
 | Deploy it | [[Configuration]] · [[Deployment]] · [[Continuous Integration]] |
 | Operate it | [[Runbook]] · [[Scheduled Jobs]] · [[Security]] |
 | Change the look | [[Design Language]] |
-| Know what is still to validate | [[Open Questions]] |
+| Know the assumptions to review before adopting | [[Open Questions]] |
 
 ## Key principles
 

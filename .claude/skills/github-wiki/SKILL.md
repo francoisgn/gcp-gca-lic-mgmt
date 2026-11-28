@@ -19,9 +19,11 @@ sources are versioned in `docs/wiki/` and mirrored by
 5. Images go to `docs/wiki/images/` and are referenced as `images/<file>.png`.
    Screenshots: run the app with demo data (see `Local-Development.md`) and capture
    with Playwright at 1440 px (and 390 px for mobile), hide the DEV bar.
+   Device scale factor 1, binary built with `-ldflags "-X main.version=<version>"`
+   (footer), PNG saved without metadata; keep `observability.png` (full page) under 1 MB.
 6. Diagrams: Mermaid blocks (rendered by GitHub) or ASCII art in code blocks.
 7. English, short sentences, tables over prose; RAG emojis 🟢 🟠 🔴 for statuses.
-8. Never mention the company name or internal URLs: use `example.com`.
+8. Never use real organization names or URLs; use `example.com`.
 9. Update the page in the **same pull request** as the code change it documents.
    Design changes also go to `DESIGN.md` (changelog at the bottom).
 

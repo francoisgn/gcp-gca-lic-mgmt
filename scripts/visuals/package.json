@@ -1,0 +1,21 @@
+{
+  "name": "gcalm-visuals",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Regenerates docs/architecture.svg and docs/social-preview.png from the spec files",
+  "license": "Apache-2.0",
+  "scripts": {
+    "render": "node render.cjs",
+    "check": "node render.cjs --check"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

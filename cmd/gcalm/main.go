@@ -269,7 +269,7 @@ func wireIntegrations(ctx context.Context, cfg *config.Config, rec *telemetry.Re
 		dir = directory.NewHTTPClient(directory.HTTPOptions{
 			BaseURL: cfg.DirectoryURL, Path: cfg.DirectoryLookupPath, EmailParam: cfg.DirectoryEmailParam,
 			AuthType: cfg.DirectoryAuthType, AuthHeader: cfg.DirectoryAuthHeader, APIKey: cfg.DirectoryAPIKey,
-			Fields: directory.Fields{Status: f.Status, Site: f.Site, BusinessUnit: f.BusinessUnit, GPSCode: f.GPSCode},
+			Fields: directory.Fields{Status: f.Status, Site: f.Site, BusinessUnit: f.BusinessUnit, RoleCode: f.RoleCode},
 			OAuth2: directory.OAuth2Options{
 				TokenURL: o.TokenURL, ClientID: o.ClientID, ClientSecret: o.ClientSecret, Scopes: o.Scopes,
 				Params: o.Params, AuthStyle: o.AuthStyle, ExpiryMargin: o.ExpiryMargin, Timeout: o.Timeout,

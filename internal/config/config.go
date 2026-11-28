@@ -180,7 +180,7 @@ func Load() (*Config, error) {
 		DirectoryTimeout:    envDuration("DIRECTORY_TIMEOUT", orDuration(d.Timeout, 5*time.Second)),
 		DirectoryFields: DirectoryFields{
 			Status: or(d.Fields.Status, "status"), Site: or(d.Fields.Site, "site"),
-			BusinessUnit: or(d.Fields.BusinessUnit, "businessUnit"), GPSCode: or(d.Fields.GPSCode, "gpsCode"),
+			BusinessUnit: or(d.Fields.BusinessUnit, "businessUnit"), RoleCode: or(d.Fields.RoleCode, "roleCode"),
 		},
 		DirectoryOAuth2: DirectoryOAuth2{
 			TokenURL:     env("DIRECTORY_OAUTH_TOKEN_URL", d.Auth.OAuth2.TokenURL),
@@ -232,7 +232,7 @@ func Load() (*Config, error) {
 		JobsAudience:       env("JOBS_AUDIENCE", ""),
 	}
 
-	tz, err := time.LoadLocation(env("TIMEZONE", "Europe/Paris"))
+	tz, err := time.LoadLocation(env("TIMEZONE", "UTC"))
 	if err != nil {
 		return nil, fmt.Errorf("TIMEZONE: %w", err)
 	}

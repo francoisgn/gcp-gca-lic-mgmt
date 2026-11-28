@@ -40,9 +40,9 @@ Goal: a license granted on a directory answer stays justified. Each active licen
 
 | Result | Meaning | Inventory |
 |---|---|---|
-| `OK` | same site / business unit / GPS code, still eligible | badge *ok* |
-| `CHANGED` | site, business unit or GPS code differ from the values recorded at assignment | badge *changed* (fields in the tooltip), filter *Data changed* |
-| `INELIGIBLE` | would not be auto-approved today: account KO or not found, external, GPS code missing / not in the allowlist, BU not allowed | badge *not eligible* (reason in the tooltip), filter *No longer eligible* |
+| `OK` | same site / business unit / role code, still eligible | badge *ok* |
+| `CHANGED` | site, business unit or role code differ from the values recorded at assignment | badge *changed* (fields in the tooltip), filter *Data changed* |
+| `INELIGIBLE` | would not be auto-approved today: account KO or not found, external, role code missing / not in the allowlist, BU not allowed | badge *not eligible* (reason in the tooltip), filter *No longer eligible* |
 | `ERROR` | directory timeout / 5xx — retried the next night (catch-up rule) | badge *check failed* |
 
 **Nothing is removed automatically.** Administrators filter the inventory, then *Accept directory changes* (new values become the reference), *Re-check directory* on demand, or remove the licenses (mass removal). Licenses assigned by an admin without directory data adopt the first answer as their reference.

@@ -57,7 +57,7 @@ Directory behind an OAuth2 gateway (optional): create the client secret **before
 - [ ] Links of `config/policy.yaml` filled in for your organization (training, usage policy, guides): each one set shows up in the top bar, the landing page or the e-mails; a placeholder or non-`https` value stops the start ([[Configuration]]).
 - [ ] Super admin → *Observability* → **Force subscription refresh**: the active order appears with its dates and seats.
 - [ ] Existing licenses (assigned before the portal) appear as **GOOGLE_ONLY deviations** → *Back-port* them (or let them be removed by the 7-day rule).
-- [ ] *Admin → GPS codes*: load the GPS codes allowed for automatic approval (otherwise every request is escalated).
+- [ ] *Admin → Role codes*: load the role codes allowed for automatic approval (otherwise every request is escalated).
 - [ ] Request a license with a test account; check the group membership and the confirmation e-mail (*Admin → Notifications*).
 - [ ] *Scheduled jobs* table: every job ran once (*Run now*).
 

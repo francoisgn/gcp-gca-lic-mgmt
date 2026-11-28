@@ -35,10 +35,10 @@ func (q Q) AssignmentHistory(ctx context.Context, email string, limit int) ([]As
 func (q Q) InsertAssignment(ctx context.Context, a *Assignment) error {
 	return q.db.QueryRow(ctx, `INSERT INTO license_assignments
 		(user_email, subscription_id, request_id, source, assigned_by, duration, assigned_at, expires_at,
-		 last_usage_at, site, business_unit, gps_code, backported_at, admin_reserved, admin_reserved_by, admin_reserved_at)
+		 last_usage_at, site, business_unit, role_code, backported_at, admin_reserved, admin_reserved_by, admin_reserved_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
 		a.UserEmail, a.SubscriptionID, a.RequestID, a.Source, a.AssignedBy, a.Duration, a.AssignedAt, a.ExpiresAt,
-		a.LastUsageAt, a.Site, a.BusinessUnit, a.GPSCode, a.BackportedAt,
+		a.LastUsageAt, a.Site, a.BusinessUnit, a.RoleCode, a.BackportedAt,
 		a.AdminReserved, a.AdminReservedBy, a.AdminReservedAt).Scan(&a.ID)
 }
 
@@ -107,7 +107,7 @@ type InventoryFilter struct {
 	Search         string   `json:"search"` // substring of the e-mail
 	Sites          []string `json:"sites"`
 	BusinessUnits  []string `json:"businessUnits"`
-	GPSCodes       []string `json:"gpsCodes"`
+	RoleCodes      []string `json:"roleCodes"`
 	Sources        []string `json:"sources"`
 	UnusedDaysMin  int      `json:"unusedDaysMin"`  // no activity for at least N days (see unusedSQL); never a reservation
 	ExpiresInDays  int      `json:"expiresInDays"`  // expires within N days (>0)
@@ -143,7 +143,7 @@ func UnusedSince(now time.Time, days int) time.Time {
 }
 
 // where builds the SQL predicate and arguments of a filter. externalSuffix
-// is the local-part suffix identifying external accounts (".ext").
+// is the local-part suffix identifying external accounts (".external").
 func (f InventoryFilter) where(now time.Time, externalSuffix string) (string, []any) {
 	conds := []string{"ended_at IS NULL"}
 	var args []any
@@ -160,12 +160,12 @@ func (f InventoryFilter) where(now time.Time, externalSuffix string) (string, []
 	if len(f.BusinessUnits) > 0 {
 		add("business_unit = ANY(?)", f.BusinessUnits)
 	}
-	if len(f.GPSCodes) > 0 {
-		codes := make([]string, len(f.GPSCodes))
-		for i, c := range f.GPSCodes {
+	if len(f.RoleCodes) > 0 {
+		codes := make([]string, len(f.RoleCodes))
+		for i, c := range f.RoleCodes {
 			codes[i] = strings.ToLower(strings.TrimSpace(c))
 		}
-		add("lower(gps_code) = ANY(?)", codes)
+		add("lower(role_code) = ANY(?)", codes)
 	}
 	if len(f.Sources) > 0 {
 		add("source = ANY(?)", f.Sources)
@@ -220,24 +220,24 @@ func (q Q) Inventory(ctx context.Context, f InventoryFilter, externalSuffix stri
 	return rows, total, err
 }
 
-// ConsumptionRow is the license consumption of one business unit or GPS code.
+// ConsumptionRow is the license consumption of one business unit or role code.
 type ConsumptionRow struct {
 	Key         *string `db:"key" json:"key"` // nil: unknown (no directory data)
 	Licenses    int     `db:"licenses" json:"licenses"`
 	Unused      int     `db:"unused" json:"unused"`
 	External    int     `db:"external" json:"external"`
-	Allowlisted bool    `db:"allowlisted" json:"allowlisted"` // GPS code in the allowlist
+	Allowlisted bool    `db:"allowlisted" json:"allowlisted"` // role code in the allowlist
 }
 
 // Consumption groups the active assignments by business unit (by = "bu") or
-// GPS code (by = "gps"). Unused and external use the inventory filter rules,
+// role code (by = "role_code"). Unused and external use the inventory filter rules,
 // so a row and the inventory filtered on its key give the same numbers;
 // unusedSince comes from UnusedSince.
 func (q Q) Consumption(ctx context.Context, by, externalSuffix string, unusedSince time.Time) ([]ConsumptionRow, error) {
 	key, join, allowlisted := "a.business_unit", "", "false"
-	if by == "gps" {
-		key = "lower(a.gps_code)"
-		join = "LEFT JOIN allowed_gps_codes g ON g.code = lower(a.gps_code)"
+	if by == "role_code" {
+		key = "lower(a.role_code)"
+		join = "LEFT JOIN allowed_role_codes g ON g.code = lower(a.role_code)"
 		allowlisted = "bool_or(g.code IS NOT NULL)"
 	}
 	return many[ConsumptionRow](ctx, q.db, `SELECT `+key+` AS key, count(*)::int AS licenses,

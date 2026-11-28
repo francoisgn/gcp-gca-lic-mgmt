@@ -100,13 +100,13 @@ func (g *gateway) person(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(email, "down"):
 		http.Error(w, "backend down", http.StatusBadGateway)
 	case strings.HasPrefix(email, "nokey"):
-		_, _ = w.Write([]byte(`{"items":[{"id":"7","state":"active","site":"PRS","unit":"412"}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"7","state":"active","site":"S01","unit":"412"}]}`))
 	case strings.HasPrefix(email, "left"):
-		_, _ = w.Write([]byte(`{"items":[{"id":"8","state":"Terminated","site":"PRS","unit":"412","position":{"id":"P 1/2"}}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"8","state":"Terminated","site":"S01","unit":"412","position":{"id":"P 1/2"}}]}`))
 	case strings.HasPrefix(email, "orphan"):
-		_, _ = w.Write([]byte(`{"items":[{"id":"9","state":"active","site":"PRS","unit":"412","position":{"id":"missing"}}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"9","state":"active","site":"S01","unit":"412","position":{"id":"missing"}}]}`))
 	default:
-		_, _ = w.Write([]byte(`{"items":[{"id":"1","state":"Active","site":"PRS","unit":"412","position":{"id":"P 1/2"}}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"1","state":"Active","site":"S01","unit":"412","position":{"id":"P 1/2"}}]}`))
 	}
 }
 
@@ -139,7 +139,7 @@ func (g *gateway) set(f func()) {
 func (g *gateway) client(mod func(*HTTPOptions)) *HTTPClient {
 	opts := HTTPOptions{
 		BaseURL: g.srv.URL, Path: "/people", EmailParam: "mail", AuthType: "oauth2",
-		Fields: Fields{Status: "items.0.state", Site: "items.0.site", BusinessUnit: "items.0.unit", GPSCode: "items.0.unused"},
+		Fields: Fields{Status: "items.0.state", Site: "items.0.site", BusinessUnit: "items.0.unit", RoleCode: "items.0.unused"},
 		OAuth2: OAuth2Options{TokenURL: g.srv.URL + "/oauth/token", ClientID: testClientID, ClientSecret: testClientSecret,
 			Scopes: []string{"people.read", "roles.read"}, Params: map[string]string{"audience": "directory"}},
 		RoleCode:       RoleCodeOptions{Path: "/positions/{key}", KeyField: "items.0.position.id", Field: "role.code"},
@@ -161,7 +161,7 @@ func TestOAuth2TwoStepLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Account{Email: "jane.doe+test@example.com", Status: "OK", Site: "PRS", BusinessUnit: "412", GPSCode: "a3f09c1e"}
+	want := Account{Email: "jane.doe+test@example.com", Status: "OK", Site: "S01", BusinessUnit: "412", RoleCode: "a3f09c1e"}
 	if a != want {
 		t.Fatalf("account = %+v, want %+v", a, want)
 	}
@@ -170,14 +170,14 @@ func TestOAuth2TwoStepLookup(t *testing.T) {
 	}
 
 	// A status outside status_ok_values is KO.
-	if a, err := c.Lookup(ctx, "left@example.com"); err != nil || a.Status != "KO" || a.GPSCode != "a3f09c1e" {
+	if a, err := c.Lookup(ctx, "left@example.com"); err != nil || a.Status != "KO" || a.RoleCode != "a3f09c1e" {
 		t.Fatalf("terminated account = %+v, %v", a, err)
 	}
 	// No key, or a key unknown to the second endpoint: the person exists and
 	// has no role code (functional KO downstream), no error.
 	for _, email := range []string{"nokey@example.com", "orphan@example.com"} {
 		a, err := c.Lookup(ctx, email)
-		if err != nil || a.Status != "OK" || a.GPSCode != "" {
+		if err != nil || a.Status != "OK" || a.RoleCode != "" {
 			t.Fatalf("%s: %+v, %v", email, a, err)
 		}
 	}
@@ -363,7 +363,7 @@ func TestOAuth2RefreshOn401(t *testing.T) {
 	// The directory revokes the token before its expiry.
 	g.set(func() { g.valid = "revoked-elsewhere" })
 	a, err := c.Lookup(ctx, "jane.doe@example.com")
-	if err != nil || a.GPSCode != "a3f09c1e" {
+	if err != nil || a.RoleCode != "a3f09c1e" {
 		t.Fatalf("after revocation: %+v, %v", a, err)
 	}
 	if n := g.tokenCalls.Load(); n != 2 {
@@ -449,7 +449,7 @@ func TestOAuth2StaticTokenFallback(t *testing.T) {
 			http.Error(w, "denied", http.StatusUnauthorized)
 			return
 		}
-		_, _ = w.Write([]byte(`{"status":"OK","site":"PRS","businessUnit":"412","gpsCode":"a3f09c1e"}`))
+		_, _ = w.Write([]byte(`{"status":"OK","site":"S01","businessUnit":"412","roleCode":"a3f09c1e"}`))
 	}))
 	defer srv.Close()
 	ctx := context.Background()
@@ -457,7 +457,7 @@ func TestOAuth2StaticTokenFallback(t *testing.T) {
 	if c.tokens != nil {
 		t.Fatal("a token source was built without token endpoint")
 	}
-	if a, err := c.Lookup(ctx, "jane.doe@example.com"); err != nil || a.GPSCode != "a3f09c1e" {
+	if a, err := c.Lookup(ctx, "jane.doe@example.com"); err != nil || a.RoleCode != "a3f09c1e" {
 		t.Fatalf("static token: %+v, %v", a, err)
 	}
 	calls.Store(0)

@@ -1,0 +1,89 @@
+name: Change made in a fork
+description: Tell upstream what your fork changed and why. A notice, not a contribution; maintainers triage it.
+title: "fork: "
+labels: ["from-fork", "status: needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is **public**. Describe the behaviour, never the organization: no organization, team or person
+        name, no e-mail address or domain, no cloud, billing, order or directory identifier, no description of
+        your infrastructure or incidents, no private code, logs, commit hashes or branch names.
+        A security flaw never goes here: use the private report described in SECURITY.md.
+  - type: textarea
+    id: intent
+    attributes:
+      label: Intent
+      description: The need, in one or two sentences. What could the operator or user not do, or what went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Behaviour in the fork
+      description: What the fork does now, described from the outside. Rule, setting and its default, error cases.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why upstream should care
+      description: Who else meets this need, and what happens to them without the change?
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Bug fix in code that exists upstream
+        - New capability or setting
+        - Changed rule or default
+        - Adaptation point (upstream makes this hard to customize)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Request lifecycle and eligibility
+        - Admin actions
+        - Subscriptions, purge and scheduled jobs
+        - Enterprise directory
+        - Notifications
+        - UI
+        - Infrastructure (Terraform)
+        - CI/CD
+        - Documentation
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you contribute it?
+      description: Nobody is asked to. It only tells triage whether to wait for a pull request.
+      options:
+        - "Yes, a pull request can follow if upstream wants one"
+        - "Maybe, ask me"
+        - "No, upstream is free to re-implement it"
+    validations:
+      required: true
+  - type: dropdown
+    id: author
+    attributes:
+      label: Written by
+      options:
+        - A person
+        - A coding agent, reviewed by a person before posting
+        - A coding agent, posted automatically (the fork allows it)
+    validations:
+      required: true
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Public-content check
+      options:
+        - label: I re-read this issue against the list above. It names no organization and contains nothing private.
+          required: true

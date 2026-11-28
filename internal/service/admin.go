@@ -554,7 +554,7 @@ type AdminOverview struct {
 	Decisions     []store.Request
 	Audit         []store.AuditEntry
 	Counter       PoolCounter
-	GPSCodes      []store.GPSCode
+	RoleCodes     []store.RoleCode
 	Notifications []store.Notification
 }
 
@@ -580,7 +580,7 @@ func (s *Service) Overview(ctx context.Context) (*AdminOverview, error) {
 	if o.Audit, err = s.DB.ListAudit(ctx, 50); err != nil {
 		return nil, err
 	}
-	if o.GPSCodes, err = s.DB.ListGPSCodes(ctx); err != nil {
+	if o.RoleCodes, err = s.DB.ListRoleCodes(ctx); err != nil {
 		return nil, err
 	}
 	if o.Notifications, err = s.DB.ListNotifications(ctx, "", 100); err != nil {
@@ -644,19 +644,19 @@ func (s *Service) Inventory(ctx context.Context, f store.InventoryFilter, offset
 	return v, nil
 }
 
-// ConsumptionView is the license consumption by business unit or GPS code.
+// ConsumptionView is the license consumption by business unit or role code.
 type ConsumptionView struct {
-	By         string                 `json:"by"` // "bu" | "gps"
+	By         string                 `json:"by"` // "bu" | "role_code"
 	UnusedDays int                    `json:"unusedDays"`
 	Total      int                    `json:"total"` // active licenses
 	Rows       []store.ConsumptionRow `json:"rows"`
 }
 
 // Consumption returns the active licenses grouped by business unit (by =
-// "bu") or GPS code (by = "gps"): display only, no quota.
+// "bu") or role code (by = "role_code"): display only, no quota.
 func (s *Service) Consumption(ctx context.Context, by string) (*ConsumptionView, error) {
-	if by != "bu" && by != "gps" {
-		return nil, badRequest("Group by \"bu\" or \"gps\".")
+	if by != "bu" && by != "role_code" {
+		return nil, badRequest("Group by \"bu\" or \"role_code\".")
 	}
 	days := s.Policy.UnusedDays
 	rows, err := s.DB.Consumption(ctx, by, s.Policy.Accounts.ExternalSuffix, store.UnusedSince(s.Now(), days))
@@ -680,35 +680,35 @@ func validEmail(s string) (string, error) {
 }
 
 // =============================================================================
-// GPS code allowlist (automatic approval) — administrators
+// Role-code allowlist (automatic approval) — administrators
 // =============================================================================
 
-// GPSCodes returns the allowlist.
-func (s *Service) GPSCodes(ctx context.Context) ([]store.GPSCode, error) {
-	return s.DB.ListGPSCodes(ctx)
+// RoleCodes returns the allowlist.
+func (s *Service) RoleCodes(ctx context.Context) ([]store.RoleCode, error) {
+	return s.DB.ListRoleCodes(ctx)
 }
 
-// AddGPSCodes adds one or several codes (separated by spaces, commas,
+// AddRoleCodes adds one or several codes (separated by spaces, commas,
 // semicolons or new lines). Returns the number of new codes; invalid codes
 // reject the whole input.
-func (s *Service) AddGPSCodes(ctx context.Context, admin, raw, description string) (int64, error) {
+func (s *Service) AddRoleCodes(ctx context.Context, admin, raw, description string) (int64, error) {
 	fields := strings.FieldsFunc(raw, func(r rune) bool {
 		return r == ',' || r == ';' || r == ' ' || r == '\n' || r == '\r' || r == '\t'
 	})
 	if len(fields) == 0 {
-		return 0, badRequest("Enter at least one GPS code.")
+		return 0, badRequest("Enter at least one role code.")
 	}
 	var codes, invalid []string
 	for _, f := range fields {
 		c := strings.ToLower(strings.TrimSpace(f))
-		if !s.Policy.Eligibility.ValidGPSCode(c) {
+		if !s.Policy.Eligibility.ValidRoleCode(c) {
 			invalid = append(invalid, f)
 			continue
 		}
 		codes = append(codes, c)
 	}
 	if len(invalid) > 0 {
-		return 0, badRequest("Invalid GPS code(s): %s (expected format %s).", strings.Join(invalid, ", "), s.Policy.Eligibility.GPSCodePattern)
+		return 0, badRequest("Invalid role code(s): %s (expected format %s).", strings.Join(invalid, ", "), s.Policy.Eligibility.RoleCodePattern)
 	}
 	slices.Sort(codes)
 	codes = slices.Compact(codes)
@@ -716,25 +716,25 @@ func (s *Service) AddGPSCodes(ctx context.Context, admin, raw, description strin
 	if len([]rune(description)) > 200 {
 		return 0, badRequest("The description is limited to 200 characters.")
 	}
-	n, err := s.DB.AddGPSCodes(ctx, codes, description, admin)
+	n, err := s.DB.AddRoleCodes(ctx, codes, description, admin)
 	if err != nil {
 		return 0, err
 	}
-	_ = s.DB.Audit(ctx, admin, "gps.add", strings.Join(codes, ","), map[string]any{"description": description, "added": n})
+	_ = s.DB.Audit(ctx, admin, "role_code.add", strings.Join(codes, ","), map[string]any{"description": description, "added": n})
 	return n, nil
 }
 
-// RemoveGPSCode removes a code from the allowlist. Licenses already granted
+// RemoveRoleCode removes a code from the allowlist. Licenses already granted
 // are kept; the nightly re-check flags them as no longer eligible.
-func (s *Service) RemoveGPSCode(ctx context.Context, admin, code string) error {
-	ok, err := s.DB.RemoveGPSCode(ctx, strings.TrimSpace(code))
+func (s *Service) RemoveRoleCode(ctx context.Context, admin, code string) error {
+	ok, err := s.DB.RemoveRoleCode(ctx, strings.TrimSpace(code))
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return notFound("GPS code not found.")
+		return notFound("Role code not found.")
 	}
-	_ = s.DB.Audit(ctx, admin, "gps.remove", strings.ToLower(code), nil)
+	_ = s.DB.Audit(ctx, admin, "role_code.remove", strings.ToLower(code), nil)
 	return nil
 }
 

@@ -42,22 +42,23 @@ type Question struct {
 type Eligibility struct {
 	// AccountStatuses accepted as "account OK" (default: ["OK"]).
 	AccountStatuses []string `yaml:"account_statuses"`
-	// GPSCodePattern is the expected format of the GPS code. The list of GPS
+	// RoleCodePattern is the expected format of the role code. The list of role
 	// codes authorized for automatic approval is NOT here: it is a database
-	// table managed by administrators (Admin → GPS codes).
-	GPSCodePattern string `yaml:"gps_code_pattern"`
+	// table managed by administrators (Admin → Role codes).
+	RoleCodePattern string `yaml:"role_code_pattern"`
 	// AllowedBusinessUnits restricts auto-approval to some business units.
 	// Empty means "any business unit".
 	AllowedBusinessUnits []string `yaml:"allowed_business_units"`
 
-	gpsRe *regexp.Regexp
+	roleRe *regexp.Regexp
 }
 
-// Accounts describes the e-mail conventions of the organization.
+// Accounts tells internal accounts from external ones.
 type Accounts struct {
 	// ExternalSuffix identifies external accounts by the end of the local part
-	// of the e-mail: firstname.lastname.ext@example.com. External accounts are
-	// never approved automatically (an administrator can still approve them).
+	// of the e-mail (with ".external": name.external@example.com); empty = no
+	// account is external. External accounts are never approved automatically
+	// (an administrator can still approve them).
 	ExternalSuffix string `yaml:"external_suffix"`
 }
 
@@ -201,12 +202,12 @@ func Parse(raw []byte) (*Policy, error) {
 	if len(p.Eligibility.AccountStatuses) == 0 {
 		p.Eligibility.AccountStatuses = []string{"OK"}
 	}
-	if p.Eligibility.GPSCodePattern == "" {
-		p.Eligibility.GPSCodePattern = `^[0-9a-fA-F]{8}$`
+	if p.Eligibility.RoleCodePattern == "" {
+		p.Eligibility.RoleCodePattern = `^[0-9a-fA-F]{8}$`
 	}
 	var err error
-	if p.Eligibility.gpsRe, err = regexp.Compile(p.Eligibility.GPSCodePattern); err != nil {
-		return nil, fmt.Errorf("eligibility.gps_code_pattern: %w", err)
+	if p.Eligibility.roleRe, err = regexp.Compile(p.Eligibility.RoleCodePattern); err != nil {
+		return nil, fmt.Errorf("eligibility.role_code_pattern: %w", err)
 	}
 	if err := p.Links.validate(); err != nil {
 		return nil, err
@@ -264,15 +265,15 @@ func (p *Policy) ValidateAnswers(in map[string]string) (map[string]string, error
 
 // Evaluate applies the eligibility rules to a directory answer. It returns
 // ok=false and an English reason when the request cannot be auto-approved.
-func (e *Eligibility) Evaluate(accountStatus, businessUnit, gpsCode string) (ok bool, reason string) {
+func (e *Eligibility) Evaluate(accountStatus, businessUnit, roleCode string) (ok bool, reason string) {
 	if !slices.Contains(e.AccountStatuses, accountStatus) {
 		return false, fmt.Sprintf("Your directory account status is %q.", accountStatus)
 	}
-	if strings.TrimSpace(gpsCode) == "" {
-		return false, "No GPS code is set on your directory profile."
+	if strings.TrimSpace(roleCode) == "" {
+		return false, "No role code is set on your directory profile."
 	}
-	if e.gpsRe != nil && !e.gpsRe.MatchString(gpsCode) {
-		return false, "The GPS code on your directory profile has an unexpected format."
+	if e.roleRe != nil && !e.roleRe.MatchString(roleCode) {
+		return false, "The role code on your directory profile has an unexpected format."
 	}
 	if len(e.AllowedBusinessUnits) > 0 && !slices.Contains(e.AllowedBusinessUnits, businessUnit) {
 		return false, "Your business unit is not eligible for automatic approval."
@@ -280,7 +281,7 @@ func (e *Eligibility) Evaluate(accountStatus, businessUnit, gpsCode string) (ok 
 	return true, ""
 }
 
-// ValidGPSCode reports whether a code has the expected format.
-func (e *Eligibility) ValidGPSCode(code string) bool {
-	return e.gpsRe != nil && e.gpsRe.MatchString(code)
+// ValidRoleCode reports whether a code has the expected format.
+func (e *Eligibility) ValidRoleCode(code string) bool {
+	return e.roleRe != nil && e.roleRe.MatchString(code)
 }

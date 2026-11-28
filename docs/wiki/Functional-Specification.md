@@ -16,7 +16,7 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 | 2 | b | Gemini Code Assist training | "Yes, I completed it" | 🔴 "Not yet" → link to the training (when `links.training` is set), process blocked |
 | 3 | c | Duration | 7 days · 1 month · 3 months · 6 months · 1 year | — |
 | 4 | d | Usage details | every question valid (questions from `policy.yaml`, each answer unlocks the next) | — |
-| 5 | W | Directory validation | account OK + eligible GPS code | 🔴 functional KO · 🟠 directory timeout (buffer) |
+| 5 | W | Directory validation | account OK + eligible role code | 🔴 functional KO · 🟠 directory unavailable (the process stops, the user tries again — not buffered) |
 | 6 | W1 | Admin validation | approved | ⚪ grey when not needed · 🔵 waiting · 🔴 rejected |
 | 7 | X | Cloud credentials | IAM bundle granted | 🟠 timeout → buffer |
 | 8 | Y | License assignment | license assigned in Google | 🔵 waiting list · 🟠 timeout → buffer |
@@ -31,8 +31,12 @@ Layout: **left panel = progress** (steps 1 → 9), **centre = subscription**. Th
 | 🔵 **Case 0.1 — pending admin** | escalated request waiting | State, **greyed read-only form** with the previous answers and the escalation reason, records counter (*n requests · m rejected*), list of admins (not super admins), previous rejections if any. |
 | 🔴 **Case 0.2 — rejected** | last request rejected | Rejections counter, table of rejected requests (10 per page): request date, escalation input (with the reason given by the user, *Not provided* for older requests), rejection date / admin, reason. Button *"I think this is not legitimate — submit a new request"* reopens the form (pre-filled). |
 | 🔵 **Case 1 — waiting list** | request validated, pool exhausted | "Pool exhausted", request date, queue date, **position #x of n**, *Leave the waiting list*. |
-| 🔴 **Directory KO** | directory KO after a buffered retry | Reason + *Escalate* / *Withdraw*. |
+| 🔴 **Directory KO** | functional KO of the directory check, not yet escalated or withdrawn | Reason + *Escalate* / *Withdraw*. |
 | **Case 2 — new** | none of the above | If no seat (Google available − reservations ≤ 0): **red box on faded red background** "Pool exhausted — you will join the waiting list at position #X", then the standard process. |
+
+*Case 0.1 — pending admin*: the escalated request, read-only, while an administrator decides.
+
+![Request waiting for an administrator](images/landing-pending-admin.png)
 
 When the user has no active license, a **Previous licenses** table shows each former license (from, to, duration, end reason: *Unused*, *Expired*, *Admin removal*, *Removed outside the portal*, *Subscription ended*).
 
@@ -40,8 +44,8 @@ When the user has no active license, a **Previous licenses** table shows each fo
 
 1. Steps 1 → 4 in the browser (no server call). Server-side validation is repeated on submission.
 2. **Step 5** — `POST /api/request/directory`: the request is stored as a draft and the directory is called (5 s).
-   - ✅ OK → site, business unit, masked GPS code; the answers are frozen.
-   - 🔴 functional KO (account KO, no / invalid GPS code, GPS code not in the allowlist, unknown account, **external account**) → *Withdraw* or *Escalate*. Escalation (**step 6**) asks for division, entity, project, a **reason** (mandatory, 10 to 1000 characters once trimmed, counted in characters; checked in the browser and again by the server, which is the only rule for a direct `POST /api/request/{id}/escalate`) and an optional comment, then lists the admins to contact. The reason is stored with the request (`esc_reason`), shown to the administrators (approval card and e-mail) and kept in the user's history; escalations sent before it became mandatory display *Not provided*.
+   - ✅ OK → site, business unit, masked role code; the answers are frozen.
+   - 🔴 functional KO (account KO, no / invalid role code, role code not in the allowlist, unknown account, **external account**) → *Withdraw* or *Escalate*. Escalation (**step 6**) asks for division, entity, project, a **reason** (mandatory, 10 to 1000 characters once trimmed, counted in characters; checked in the browser and again by the server, which is the only rule for a direct `POST /api/request/{id}/escalate`) and an optional comment, then lists the admins to contact. The reason is stored with the request (`esc_reason`), shown to the administrators (approval card and e-mail) and kept in the user's history; escalations sent before it became mandatory display *Not provided*.
    - 🟠 technical KO (timeout, 5xx, network; with the optional OAuth2 adapter also a token endpoint or role code call failure — see [[Enterprise Directory]]) → **the process stops**: message *"Enterprise directory unavailable — try again in a few minutes"*, nothing is buffered or reserved, the button stays available. The failure is recorded in the technical KPIs.
 3. **Steps 7 · 8 · 9** (one form section, badge *7–9*) — `POST /api/request/{id}/submit` with a loading animation; **10 s budget**:
    - seat available → credentials, license, e-mail → 🟢 *Your license is active*;
@@ -55,9 +59,9 @@ Request date, assignment date, planned end · how to set up Gemini Code Assist i
 
 | Rule | Detail |
 |---|---|
-| Auto-approval | User e-mail → directory lookup → GPS code → **GPS code in the allowlist table** (Admin → GPS codes) ⇒ approved. Also required: internal account, training ✓, directory account status `OK`, GPS code format (`policy.eligibility`), business unit allowed (optional list). Otherwise: functional KO, escalation to an administrator possible. |
-| External accounts | `firstname.lastname.ext@domain` (suffix `policy.accounts.external_suffix`) → **never auto-approved**: functional KO *"External accounts are never approved automatically"*, escalation possible, an admin decides. |
-| Monthly directory re-check | Every active license is re-checked against the directory once a month (assignment anniversary, nightly job). Site / BU / GPS changes → flag **Data changed**; would no longer be auto-approved → flag **No longer eligible**. Nothing is removed automatically. A license reserved by admin is never flagged (result *ok*). See [[Scheduled Jobs]]. |
+| Auto-approval | User e-mail → directory lookup → role code → **role code in the allowlist table** (Admin → Role codes) ⇒ approved. Also required: internal account, training ✓, directory account status `OK`, role code format (`policy.eligibility`), business unit allowed (optional list). Otherwise: functional KO, escalation to an administrator possible. |
+| External accounts | Recognised by a configurable suffix of the e-mail local part (`policy.accounts.external_suffix`, shipped value `.external`: `name.external@domain`; empty = no external accounts) → **never auto-approved**: functional KO *"External accounts are never approved automatically"*, escalation possible, an admin decides. |
+| Monthly directory re-check | Every active license is re-checked against the directory once a month (assignment anniversary, nightly job). Site / BU / role code changes → flag **Data changed**; would no longer be auto-approved → flag **No longer eligible**. Nothing is removed automatically. A license reserved by admin is never flagged (result *ok*). See [[Scheduled Jobs]]. |
 | Unused license | No usage for `unused_days` (7) → removed (*Unused*). Last activity = latest of the database assignment date, the subscription migration date, the last usage stored in the database and Google `recentUsageTime` (refreshed by Google within 24 h). **An order switch restarts the counter of every license** (accepted edge case, see [Purge dates](#purge-dates)). **A license reserved by admin is never removed as unused.** |
 | Expiry | Database expiry date (`expires_at`) reached → removed (*Expired*), reserved by admin or not. The date is set once, when the license is recorded (assignment + requested duration; back-port: see below), and is never recomputed from Google. |
 | Queue | Served by priority (admin reservation that lost its seat in a rollover 15 > subscription rollover 10 > buffer 5 > normal 0) then FIFO, as soon as a seat is released (event) and every 7 min (job). |
@@ -131,7 +135,7 @@ Limits to know: the `shadow_skip` entries of the recurring jobs repeat at every 
 | Waiting list | Position, waiting since, priority → remove a user |
 | Buffer | Stage, attempts, last error → **Retry now**; abandoned entries |
 | Assign / reserve & transfer | **Assign / reserve** a license for an e-mail (source admin, reserved by admin — see below) · **Transfer** a license from A to B atomically (A ends with *Admin removal*, B's license is reserved by admin; refused when B already holds a license) |
-| GPS codes | Allowlist of GPS codes approved automatically: add one or several codes (comma / space / new line separated, 8 hex characters) with a description, remove a code (existing licenses are kept and flagged by the next directory re-check). Shows the number of active licenses per code. Audited. |
+| Role codes | Allowlist of role codes approved automatically: add one or several codes (comma / space / new line separated, 8 hex characters) with a description, remove a code (existing licenses are kept and flagged by the next directory re-check). Shows the number of active licenses per code. Audited. |
 | Notifications | Journal of the e-mails sent (event, recipient, status SENT / FAILED / DISABLED), *View* shows the text. See [[Notifications]]. |
 | Decisions & audit | Last decisions and the audit log of every admin / system action |
 
@@ -170,17 +174,17 @@ It is displayed in the inventory (*by <admin>*); the decision itself stays in *L
 ## 4. Observability (admins)
 
 See [[KPIs and Observability]]. Includes:
-- **Consumption** per business unit or GPS code (display only, no quota); a line opens the inventory filtered on it.
-- The **inventory** of assigned licenses, **by pages of 200 rows**: filter chips (site, business unit, source, **account: internal / external**, **directory check: data changed / no longer eligible / check failed / never checked**, **reserved by admin**, unused ≥ 7/14/30 days — the [purge rule](#purge-dates) on the database dates: latest of the assignment date, the order switch date and the stored last usage, so a license the purge keeps after an order switch is not listed, and never a license reserved by admin —, expiring within 7/30 days), GPS code filter, e-mail search, selection, **Remove selected** (current page) and **Remove all matching** (every page — mass removal by criteria, refused if the matching count changed since the preview). Under the *Source* badge, **by <admin>** names the administrator who provided the license (see *Assigned-by* below); automatic assignments show nothing.
+- **Consumption** per business unit or role code (display only, no quota); a line opens the inventory filtered on it.
+- The **inventory** of assigned licenses, **by pages of 200 rows**: filter chips (site, business unit, source, **account: internal / external**, **directory check: data changed / no longer eligible / check failed / never checked**, **reserved by admin**, unused ≥ 7/14/30 days — the [purge rule](#purge-dates) on the database dates: latest of the assignment date, the order switch date and the stored last usage, so a license the purge keeps after an order switch is not listed, and never a license reserved by admin —, expiring within 7/30 days), role-code filter, e-mail search, selection, **Remove selected** (current page) and **Remove all matching** (every page — mass removal by criteria, refused if the matching count changed since the preview). Under the *Source* badge, **by <admin>** names the administrator who provided the license (see *Assigned-by* below); automatic assignments show nothing.
 
 Directory column: badge of the last monthly re-check (hover = changed fields, reason or error). Actions on the selection: **Re-check directory** (now, instead of waiting for the anniversary) and **Accept directory changes** (the current directory values become the reference, flag cleared).
 
-**Deviations and back-port.** A license assigned in Google but unknown to the portal (previous tool, console) is a *Google only* deviation. *Back-port* (per line, or **Back-port all** — 200 per click) adopts it:
+**Deviations and back-port.** A license assigned in Google but unknown to the portal (assigned in the console or by another tool) is a *Google only* deviation. *Back-port* (per line, or **Back-port all** — 200 per click) adopts it:
 
 | Step | Rule |
 |---|---|
-| Enterprise directory check | first. Technical failure → nothing is back-ported, the deviation stays open (try again). Unknown account, external, GPS code outside the allowlist, status KO → back-ported **and flagged** *not eligible* (inventory filter *Directory check*), administrators decide. |
-| Record | source *back-ported* (`RECONCILED`), `backported_at`, site / BU / GPS code from the directory, Google's last usage kept: the **7-day usage rule applies at once, no exception**. Dates from the best known source (see [Purge dates](#purge-dates)): the user's **external grant** if there is one, otherwise Google's assignment time with expiry = default duration from the back-port. The source is written to the audit log (`deviation.backport`, detail `dates_source`). |
+| Enterprise directory check | first. Technical failure → nothing is back-ported, the deviation stays open (try again). Unknown account, external, role code outside the allowlist, status KO → back-ported **and flagged** *not eligible* (inventory filter *Directory check*), administrators decide. |
+| Record | source *back-ported* (`RECONCILED`), `backported_at`, site / BU / role code from the directory, Google's last usage kept: the **7-day usage rule applies at once, no exception**. Dates from the best known source (see [Purge dates](#purge-dates)): the user's **external grant** if there is one, otherwise Google's assignment time with expiry = default duration from the back-port. The source is written to the audit log (`deviation.backport`, detail `dates_source`). |
 | IAM bundle group | the user joins it (best effort, the 3-hourly reconciliation catches up). |
 | User | **no e-mail**. The progress panel shows the path: form steps not done (red), directory result, *Admin validation — back-ported by an administrator*, credentials and license done. |
 
@@ -236,5 +240,5 @@ Every user can send an improvement idea, a problem or a question. It becomes a J
 | Role | Source | Rights |
 |---|---|---|
 | User | anyone allowed through IAP | own license, feedback |
-| Admin | `config/roles.yaml` → `admins` — the 5–10 representatives of the business units | + admin page, observability, inventory, deviations — every business unit |
+| Admin | `config/roles.yaml` → `admins` | + admin page, observability, inventory, deviations — every business unit |
 | Super admin | `config/roles.yaml` → `super_admins` | + force refresh, run jobs, re-date from external grants, simulation (dev) |

@@ -59,7 +59,7 @@ type DirectorySettings struct {
 		} `yaml:"oauth2"`
 	} `yaml:"auth"`
 	// Fields maps the JSON answer of the directory to the portal model.
-	// Dotted paths reach nested objects ("profile.gpsCode").
+	// Dotted paths reach nested objects ("profile.roleCode").
 	Fields    DirectoryFields `yaml:"fields"`
 	Simulator struct {
 		FailureRate float64       `yaml:"failure_rate"`
@@ -67,7 +67,7 @@ type DirectorySettings struct {
 	} `yaml:"simulator"`
 	// RoleCode: optional second call resolving the role code from a key of
 	// the person answer. Empty path = the role code is read in the person
-	// answer (fields.gps_code).
+	// answer (fields.role_code).
 	RoleCode DirectoryRoleCode `yaml:"role_code"`
 	// Cache: answers kept in memory (found accounts only). ttl 0 = no cache.
 	Cache struct {
@@ -102,7 +102,7 @@ type DirectoryFields struct {
 	Status       string `yaml:"status"`
 	Site         string `yaml:"site"`
 	BusinessUnit string `yaml:"business_unit"`
-	GPSCode      string `yaml:"gps_code"`
+	RoleCode     string `yaml:"role_code"`
 }
 
 // TrackerSettings describes where user feedback is forwarded.

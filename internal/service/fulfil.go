@@ -128,7 +128,7 @@ func (s *Service) fulfilSteps(ctx context.Context, req *store.Request, src domai
 	a := &store.Assignment{
 		UserEmail: email, SubscriptionID: cur.ID, RequestID: &req.ID, Source: src, Duration: req.Duration,
 		AssignedAt: now, ExpiresAt: req.Duration.AddTo(now),
-		Site: req.DirSite, BusinessUnit: req.DirBusinessUnit, GPSCode: req.DirGPSCode,
+		Site: req.DirSite, BusinessUnit: req.DirBusinessUnit, RoleCode: req.DirRoleCode,
 	}
 	a.AssignedBy = assignedBy(req, actor)
 	if req.AdminReservation && a.AssignedBy != nil {

@@ -45,7 +45,7 @@
 | Credentials | **Cloud Identity Groups API** | Adds / removes the user in the group that carries the Gemini IAM roles. |
 | Logs, alerts | **Cloud Logging / Monitoring** | JSON logs (`severity`, `message`), log-based metrics and alert policies (Terraform). |
 
-Firestore was considered and rejected: queue positions, per-day KPIs and inventory filters are naturally SQL; the dataset is small; Cloud SQL costs ~30 €/month at this size.
+Firestore was considered and rejected: queue positions, per-day KPIs and inventory filters are naturally SQL; the dataset is small, so the smallest Cloud SQL tiers are enough.
 
 ## Code layout
 
@@ -85,7 +85,7 @@ sequenceDiagram
   W->>DB: draft request
   W->>ED: GET /v1/accounts?email= (5 s)
   W->>DB: directory result
-  W-->>U: OK (site, BU, masked GPS)
+  W-->>U: OK (site, BU, masked role code)
   U->>W: POST /api/request/{id}/submit (10 s budget)
   W->>DB: lock pool · getPool · reserve seat · unlock
   W->>G: add to IAM bundle group

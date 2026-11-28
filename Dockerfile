@@ -22,5 +22,6 @@ ENV ROLES_FILE=/app/config/roles.yaml \
     POLICY_FILE=/app/config/policy.yaml \
     PORT=8080
 EXPOSE 8080
-USER nonroot:nonroot
+# nonroot of distroless, by number: verifiable by a runtime that enforces non-root.
+USER 65532:65532
 ENTRYPOINT ["/app/gcalm"]
