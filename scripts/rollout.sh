@@ -21,10 +21,18 @@ for job in $jobs; do
   gcloud run jobs update "$job" --image="$image" --region="$region" --project="$project" --quiet
 done
 # Maintenance pages: same image (APP_MODE=maintenance), kept current so the
-# service is ready whenever a domain is switched to it.
+# service is ready whenever a domain is switched to it. The service is looked
+# up with a list: an empty answer is the only proof that it does not exist. A
+# failed lookup (permission, network) stops the rollout here, non-zero,
+# instead of leaving the service on the previous image without a word.
 maintenance=""
-if gcloud run services describe gcalm-maintenance --region="$region" --project="$project" \
-  --format='value(metadata.name)' >/dev/null 2>&1; then
+if ! found=$(gcloud run services list --region="$region" --project="$project" \
+  --filter='metadata.name = gcalm-maintenance' --format='value(metadata.name)'); then
+  echo "ERROR: cannot tell whether gcalm-maintenance exists (see the gcloud error above)." >&2
+  echo "gcalm-web and $(echo "$jobs" | wc -w | tr -d ' ') job(s) already run $image; gcalm-maintenance was NOT updated." >&2
+  exit 1
+fi
+if [ "$found" = "gcalm-maintenance" ]; then
   gcloud run services update gcalm-maintenance --image="$image" --region="$region" --project="$project" --quiet
   maintenance=", gcalm-maintenance"
 fi

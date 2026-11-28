@@ -98,14 +98,15 @@ func (p *Procurement) ListOrders(ctx context.Context) ([]Order, error) {
 // window is taken from the first non-cancelled line item that carries one;
 // an order whose line items are all cancelled keeps the offers and the window
 // of its cancelled line items, so it is still recognised and dated in the
-// subscriptions history.
+// subscriptions history. The (often expired) window of a cancelled line item
+// never dates an order that still has a non-cancelled one.
 func toOrder(o *procurementpb.Order) Order {
 	out := Order{Name: o.GetName(), DisplayName: o.GetDisplayName(), Cancelled: len(o.GetLineItems()) == 0}
 	if o.GetCreateTime() != nil {
 		out.CreateTime = o.GetCreateTime().AsTime()
 	}
 	dated := false
-	for _, items := range [][]*procurementpb.LineItem{o.GetLineItems(), o.GetCancelledLineItems()} {
+	read := func(items []*procurementpb.LineItem, datable bool) {
 		for _, li := range items {
 			info := li.GetLineItemInfo()
 			if info == nil {
@@ -115,7 +116,7 @@ func toOrder(o *procurementpb.Order) Order {
 				out.Offers = append(out.Offers, offer)
 			}
 			sub := info.GetSubscription()
-			if sub == nil || dated {
+			if sub == nil || dated || !datable {
 				continue
 			}
 			dated = true
@@ -133,6 +134,8 @@ func toOrder(o *procurementpb.Order) Order {
 			out.AutoRenew = sub.GetAutoRenewalEnabled()
 		}
 	}
+	read(o.GetLineItems(), true)
+	read(o.GetCancelledLineItems(), out.Cancelled)
 	if out.Offer == "" && len(out.Offers) > 0 {
 		out.Offer = out.Offers[0]
 	}

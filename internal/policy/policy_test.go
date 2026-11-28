@@ -108,6 +108,12 @@ func TestLinksValidation(t *testing.T) {
 	if p.Links.UserGuide != "https://docs.portal.test/guide" || p.Links.AdminGuide != "" || p.Links.Training != "" {
 		t.Fatalf("links = %+v", p.Links)
 	}
+	// The port is optional; when given it must be a valid one.
+	for _, ok := range []string{"https://docs.portal.test:8443/guide", "https://docs.portal.test:65535", "https://docs.portal.test:1/", "https://[2001:db8::1]:8443/guide"} {
+		if _, err := Parse([]byte("links: {support: \"" + ok + "\"}")); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
 	for _, c := range []struct{ key, value, want string }{
 		{"training", "http://learning.portal.test/gca", "absolute https URL"},
 		{"user_guide", "/guides/user", "absolute https URL"},
@@ -118,6 +124,9 @@ func TestLinksValidation(t *testing.T) {
 		{"ai_usage_training", "https://learning.example.org/ai", "placeholder domain"},
 		{"vscode_guide", "https://Docs.Intranet.Example.NET:8443/x", "placeholder domain"},
 		{"admin_guide", "https://example.com./guide", "placeholder domain"},
+		{"support", "https://support.portal.test:70000/x", "port"},
+		{"support", "https://support.portal.test:0/x", "port"},
+		{"support", "https://support.portal.test:99999999999999999999/x", "port"},
 	} {
 		_, err := Parse([]byte("links: {" + c.key + ": \"" + c.value + "\"}"))
 		if err == nil || !strings.Contains(err.Error(), "links."+c.key) || !strings.Contains(err.Error(), c.want) {
