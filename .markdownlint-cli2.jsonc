@@ -1,0 +1,9 @@
+// Only the rules that catch real rendering breakage: dead in-file anchors and broken tables.
+{
+  "config": {
+    "default": false,
+    "MD051": true,
+    "MD056": true
+  },
+  "globs": ["**/*.md", "!**/node_modules/**", "!**/.terraform/**", "!internal/web/static/vendor/**"]
+}

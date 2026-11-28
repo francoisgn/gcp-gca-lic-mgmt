@@ -1,0 +1,191 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review settings. Every key below exists in the schema above and the
+# file is validated against it; add nothing the schema does not know.
+language: en-US
+early_access: false
+
+reviews:
+  profile: chill
+  # Advisory only: the merge gate is the "CI OK" check, not the review bot.
+  request_changes_workflow: false
+  high_level_summary: true
+  review_status: true
+  collapse_walkthrough: true
+  changed_files_summary: true
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  poem: false
+  in_progress_fortune: false
+  suggested_labels: false
+  suggested_reviewers: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    ignore_title_keywords:
+      - WIP
+      - "[skip review]"
+
+  # Generated, binary or vendored files: nothing to review, and they are left
+  # out of the checkout.
+  path_filters:
+    - "!**/*.png"
+    - "!**/*.svg"
+    - "!**/*.excalidraw"
+    - "!go.sum"
+    - "!**/package-lock.json"
+    - "!**/.terraform.lock.hcl"
+    - "!internal/web/static/vendor/**"
+
+  path_instructions:
+    - path: "**"
+      instructions: |
+        This is a public, organization-agnostic project. Flag any company or
+        person name, real e-mail address, real domain (only example.com-style
+        placeholders and the .test TLD are allowed), cloud project ID, billing
+        account, order ID or other identifier of a real organization, in code,
+        tests, fixtures, comments, documentation and sample configuration.
+        Flag secrets and tokens, even expired ones.
+    - path: "internal/store/migrations/**"
+      instructions: |
+        Migrations are embedded and applied in file order at start-up.
+        - Never edit, rename or delete a migration that already exists on the
+          default branch: a deployed database has applied it. A change of
+          schema is a new file with the next free number.
+        - Migrations are additive and must keep existing rows: no DROP of a
+          table or column that still holds data, no NOT NULL column without a
+          default, no rewrite that loses values. A rename must be done in
+          place and say how an existing database upgrades.
+        - Statements must be safe to run on a populated PostgreSQL 16 database
+          (locks, long rewrites, indexes on large tables).
+    - path: "internal/store/**/*.go"
+      instructions: |
+        SQL is written by hand with pgx. Check that every query is
+        parameterised (no string concatenation of user input), that rows are
+        closed, that multi-statement changes run in one transaction, and that
+        a new column is covered by a migration in the same pull request.
+    - path: "internal/gcp/**"
+      instructions: |
+        This package is the only one that calls Google APIs. Every call that
+        writes (assign or remove a license, any mutation) must go through the
+        read-only shadow-mode boundary (shadow.go): in shadow mode the write
+        is not sent and the caller receives ErrShadowSkipped, which it must
+        handle (nothing may be recorded as done in the database). Flag a new
+        write path that bypasses the boundary, a caller that ignores the
+        skipped result, and missing tests for both modes. Errors from Google
+        must be wrapped, never swallowed.
+    - path: "internal/service/**"
+      instructions: |
+        Business rules. A new behaviour must be off by default or backward
+        compatible, be covered by a test, and write an audit entry when it
+        changes a license or a request. Check that scheduled jobs are
+        idempotent: Cloud Run retries a failed execution.
+    - path: "internal/{web,mail}/templates/**"
+      instructions: |
+        Go templates. An optional link or value from the policy file must
+        render nothing at all when it is empty: no empty anchor, no dangling
+        label, no blank list item, in HTML and in the text variant. User and
+        directory values must stay escaped by html/template (flag any use of
+        template.HTML, safeHTML-style helpers or inline script built from
+        data). E-mail templates exist in pairs (.html and .txt): a change to
+        one must be mirrored in the other.
+    - path: "internal/web/**/*.go"
+      instructions: |
+        HTTP handlers behind an identity-aware proxy. Check authorization on
+        every admin route, CSRF protection on every state-changing route, the
+        content security policy (no inline script), and input validation done
+        on the server even when the browser also validates.
+    - path: "internal/web/static/js/**"
+      instructions: |
+        Plain JavaScript without a build step or a framework. Flag innerHTML
+        or similar sinks fed with data, and anything that would need a bundler.
+    - path: "config/**"
+      instructions: |
+        Shipped defaults. A feature flag must default to off or to the former
+        behaviour; links stay empty (no placeholder domains); settings files
+        only name the environment variables that hold secrets, never a value.
+    - path: "deploy/terraform/**"
+      instructions: |
+        Terraform for Google Cloud. Variable defaults must keep optional
+        features off (a plain `terraform apply` must not create the load
+        balancer, CI/CD federation or any other optional component) and must
+        not contain a real project, domain, group or billing identifier.
+        Check least-privilege IAM (no primitive roles, no allUsers unless
+        explicitly justified), secrets kept in Secret Manager, and that a new
+        variable is documented in example.tfvars and has a description.
+    - path: ".github/workflows/**"
+      instructions: |
+        Actions are pinned by commit SHA with the version as a comment,
+        `permissions` are declared per job with the least privilege,
+        checkouts set `persist-credentials: false`, every job has
+        `timeout-minutes`, and no `${{ }}` expression is expanded inside a
+        `run:` script. The "CI OK" job must run on every pull request and
+        must fail when any job it needs failed or was cancelled.
+    - path: "scripts/**/*.sh"
+      instructions: |
+        Shell scripts run in CI and during a rollout: they stop on the first
+        error (`set -eu`, plus `pipefail` in bash), quote their expansions,
+        print no secret or token, and carry no organization-specific default.
+    - path: "docs/wiki/**"
+      instructions: |
+        Source of the published wiki. Check that the page still matches the
+        code changed in the same pull request (settings names, defaults,
+        routes, job names). Diagrams are Mermaid.
+
+  pre_merge_checks:
+    custom_checks:
+      - name: Applied migrations untouched
+        mode: warning
+        instructions: |
+          Fail if the pull request modifies, renames or deletes a file under
+          internal/store/migrations/ that already exists on the base branch.
+          Pass if it only adds new migration files or touches none.
+      - name: Organization-agnostic
+        mode: warning
+        instructions: |
+          Fail if the added lines contain an identifier of a real organization:
+          a company name, a real person's name or e-mail address, a domain
+          other than example.com, example.org, example.net, a .test or
+          .example name or a public documentation site, a Google Cloud project
+          ID, a billing account ID or an order ID that is not an obvious
+          placeholder. Pass otherwise.
+
+  tools:
+    # Stack of this repository.
+    golangci-lint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    hadolint:
+      enabled: true
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    tflint:
+      enabled: true
+    checkov:
+      enabled: true
+    trivy:
+      enabled: true
+    gitleaks:
+      enabled: true
+    osvScanner:
+      enabled: true
+    squawk:
+      enabled: true
+    markdownlint:
+      enabled: true
+    yamllint:
+      enabled: true
+    github-checks:
+      enabled: true
+    # Noise for this code base: prose style, and HTML linting of Go templates.
+    languagetool:
+      enabled: false
+    htmlhint:
+      enabled: false
+
+chat:
+  auto_reply: true
