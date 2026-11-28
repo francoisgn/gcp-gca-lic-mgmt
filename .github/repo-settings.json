@@ -1,0 +1,62 @@
+{
+  "$comment": "Settings of this repository, applied on merge by .github/workflows/settings.yml (scripts/repo-settings.py, secret REPO_ADMIN_TOKEN). Change them by pull request, never by hand in Settings: the weekly drift check fails on a manual change. See docs/wiki/Continuous-Integration.md, Repository settings.",
+  "repository": {
+    "description": "Self-service portal that assigns, reclaims and audits Gemini Code Assist licenses for a Google Cloud organization (Go on Cloud Run behind IAP, Terraform); an independent community tool.",
+    "delete_branch_on_merge": true,
+    "allow_merge_commit": true
+  },
+  "topics": [
+    "gemini-code-assist",
+    "google-cloud",
+    "gcp",
+    "license-management",
+    "cloud-run",
+    "identity-aware-proxy",
+    "terraform",
+    "golang",
+    "postgresql",
+    "self-service",
+    "finops",
+    "developer-tools"
+  ],
+  "rulesets": [
+    {
+      "name": "protected default branch",
+      "target": "branch",
+      "enforcement": "active",
+      "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+      "bypass_actors": [],
+      "rules": [
+        { "type": "deletion" },
+        { "type": "non_fast_forward" },
+        {
+          "type": "pull_request",
+          "parameters": {
+            "required_approving_review_count": 0,
+            "dismiss_stale_reviews_on_push": false,
+            "require_code_owner_review": false,
+            "require_last_push_approval": false,
+            "required_review_thread_resolution": true
+          }
+        },
+        {
+          "type": "required_status_checks",
+          "parameters": {
+            "strict_required_status_checks_policy": false,
+            "required_status_checks": [{ "context": "CI OK" }]
+          }
+        }
+      ]
+    }
+  ],
+  "security": {
+    "dependabot_alerts": true,
+    "dependabot_security_updates": true,
+    "secret_scanning": true,
+    "secret_scanning_push_protection": true,
+    "private_vulnerability_reporting": true,
+    "default_workflow_permissions": "read",
+    "can_approve_pull_request_reviews": false,
+    "code_scanning_default_setup": "configured"
+  }
+}

@@ -32,6 +32,9 @@ want, why, and how we will know it works.
 - **Database migrations are additive**: a new file with the next free number in `internal/store/migrations`;
   a migration that exists on `master` is never edited.
 - **Writes to Google go through the shadow-mode boundary** of `internal/gcp`.
+- **Repository settings are a file**: description, topics, branch ruleset and security features are changed
+  in `.github/repo-settings.json`, never by hand in *Settings* (see
+  [Repository settings](docs/wiki/Continuous-Integration.md#repository-settings)).
 - **Templates render nothing for an empty optional link**, in pages and in e-mails (HTML and text).
 - **Pinned versions stay pinned**: tool versions, and actions by commit SHA with the version as a comment.
 

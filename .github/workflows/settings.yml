@@ -1,0 +1,56 @@
+name: Settings
+
+# Repository settings "as code": .github/repo-settings.json (description, topics, merge options, ruleset of the
+# default branch, security features) is applied by scripts/repo-settings.py when it changes on master, and compared
+# with the repository every week: a setting changed by hand in Settings makes the scheduled run fail (drift).
+# The workflow token cannot administer the repository: the script uses the secret REPO_ADMIN_TOKEN, a fine-grained
+# token limited to this repository with "Administration: read and write" (docs/wiki/Continuous-Integration.md,
+# Repository settings). Without the secret the run warns and succeeds. Nothing is pushed to the repository.
+on:
+  push:
+    branches: [master]
+    paths: [.github/repo-settings.json, scripts/repo-settings.py, .github/workflows/settings.yml]
+  schedule:
+    - cron: "47 5 * * 1" # Monday 05:47 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: repo-settings
+  cancel-in-progress: false
+
+jobs:
+  settings:
+    name: Repository settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Apply or check
+        env:
+          GH_TOKEN: ${{ secrets.REPO_ADMIN_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning title=Settings not applied::Secret REPO_ADMIN_TOKEN missing: see docs/wiki/Continuous-Integration.md, Repository settings."
+            exit 0
+          fi
+          # Applied from the default branch only: the schedule, and a manual run on another branch, only compare.
+          if [ "$EVENT" != "schedule" ] && [ "$REF" = "$DEFAULT_REF" ]; then
+            python3 scripts/repo-settings.py --repo "$GITHUB_REPOSITORY" --apply
+            exit
+          fi
+          status=0
+          python3 scripts/repo-settings.py --repo "$GITHUB_REPOSITORY" || status=$?
+          case "$status" in
+            0) ;;
+            2) echo "::error title=Drift::A setting differs from .github/repo-settings.json (plan above): restore it, or change the file by pull request."; exit 1 ;;
+            *) echo "::error::The settings could not be compared (messages above)."; exit 1 ;;
+          esac

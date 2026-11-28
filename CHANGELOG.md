@@ -58,6 +58,7 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 - Workflows hardened: actions pinned by commit SHA, no permission at workflow level, checkouts without persisted credentials, a timeout on every job.
 - **Weekly security scan** (`.github/workflows/security.yml`): `govulncheck`, Trivy on the dependencies and gitleaks on the whole history, on the default branch, without a push.
 - Dependabot: 7-day cooldown, npm ecosystem for `scripts/visuals`, Terraform providers grouped, Go major updates apart, the Go minor of the base image left to a deliberate change.
+- **Repository settings as code**: `.github/repo-settings.json` (description, topics, merge options, ruleset of the default branch — pull request and green *CI OK* required, no force-push —, Dependabot, secret scanning with push protection, private vulnerability reporting, read-only workflow token, CodeQL default setup) is applied on merge by the *Settings* workflow (`scripts/repo-settings.py`, tested in the *Workflows, scripts, docs* job) and compared with the repository every week. One manual step: the secret `REPO_ADMIN_TOKEN` — see [Continuous Integration](docs/wiki/Continuous-Integration.md#repository-settings).
 - `.coderabbit.yaml` (review instructions per area), `CONTRIBUTING.md`, a pull request template; `SECURITY.md` gains the supported versions and the scope.
 - The image declares its user by number (`65532`, the distroless `nonroot`).
 
