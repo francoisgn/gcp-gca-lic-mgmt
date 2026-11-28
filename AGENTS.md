@@ -96,7 +96,7 @@ refusal.
 
 ### What upstream does with it
 
-Maintainers triage every fork notice: `accepted` (upstream will implement it, or welcomes a pull request),
+Maintainers triage every fork notice (label `from-fork`, then one `status:` label): `accepted` (upstream will implement it, or welcomes a pull request),
 `needs-info`, `duplicate`, or `declined` with the reason and, when possible, the adaptation point that lets the
 fork keep its change without carrying a patch. An accepted change is re-implemented in upstream's own style when
 no pull request comes: the fork can then drop its patch at the next merge.
