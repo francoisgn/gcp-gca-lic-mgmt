@@ -8,8 +8,11 @@
 # Single IAP: Identity-Aware Proxy is enabled on the backend services ONLY.
 # On this path run.tf disables IAP on the Cloud Run service and restricts its
 # ingress to "internal and load balancer" in the same resource update, so the
-# run.app URL is never reachable without IAP. Never enable IAP on both
-# layers: requests can then fail before they reach the application.
+# run.app URL is never reachable from the Internet without IAP. Internal
+# requests do not pass through this IAP: Cloud Run IAM (run.invoker for the
+# IAP service agent only) and the application's validation of the IAP
+# assertion cover them. Never enable IAP on both layers: requests can then
+# fail before they reach the application.
 #
 # Maintenance: a second Cloud Run service runs the same image with
 # APP_MODE=maintenance (HTTP 503 + Retry-After, no database, no secret, a
