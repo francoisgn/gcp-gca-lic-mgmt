@@ -63,7 +63,9 @@ More screens: [observability](docs/wiki/images/observability.png), [mobile](docs
 ## Architecture
 
 <p align="center"><img src="docs/architecture.svg" alt="Architecture: an employee or admin reaches the Cloud Run service gcalm-web through Identity-Aware Proxy (optionally behind an external HTTPS load balancer); Cloud Scheduler runs six Cloud Run jobs from the same Go binary and image; state in Cloud SQL for PostgreSQL 16, secrets from Secret Manager, images in Artifact Registry pushed by a keyless GitLab CI/CD pipeline through Workload Identity Federation; the portal calls the Cloud Commerce Consumer Procurement API and the Cloud Identity Groups API on the Google side, and the enterprise directory, an SMTP relay and GitLab or Jira on your side" width="100%"></p>
-<sub>Source: <a href="docs/architecture.excalidraw">architecture.excalidraw</a> (excalidraw.com › Open).</sub>
+<sub>Generated: the diagram is drawn by <a href="scripts/visuals/architecture.spec.cjs">a spec file</a> and rendered with
+Excalidraw's own exporter (<code>make visuals</code>, see <a href="scripts/visuals/README.md">scripts/visuals</a>). The
+<a href="docs/architecture.excalidraw">.excalidraw scene</a> is an output too: open it on excalidraw.com to look around, not to edit.</sub>
 
 - **One Go binary, one container image.** It runs as the Cloud Run service `gcalm-web` behind Identity-Aware
   Proxy, and as six Cloud Run jobs (`gcalm job <name>`) started by Cloud Scheduler: `buffer-retry`, `queue`,
@@ -91,7 +93,7 @@ No front-end build chain: server-rendered `html/template`, vanilla JavaScript, e
 | [`config/`](config) | Roles, business rules and integration settings (YAML) |
 | [`deploy/terraform/`](deploy/terraform) | The whole Google Cloud deployment |
 | [`docs/wiki/`](docs/wiki) | The documentation, mirrored to the wiki |
-| [`scripts/`](scripts) | Rollout, changelog and CI helpers |
+| [`scripts/`](scripts) | Rollout, changelog and CI helpers; [`scripts/visuals/`](scripts/visuals) regenerates the diagram and the social preview |
 
 Details: [Architecture](docs/wiki/Architecture.md), [Architecture decisions](docs/wiki/Architecture-Decisions.md),
 [Scheduled jobs](docs/wiki/Scheduled-Jobs.md).

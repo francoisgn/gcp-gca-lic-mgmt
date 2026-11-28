@@ -3,7 +3,7 @@ TEST_DB ?= postgres://gcalm:gcalm@localhost:5432/gcalm_test?sslmode=disable
 DEV_DB  ?= postgres://gcalm:gcalm@localhost:5432/gcalm?sslmode=disable
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: help up db run test test-int lint fmt build docker hero clean
+.PHONY: help up db run test test-int lint fmt build docker hero visuals clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -41,6 +41,9 @@ docker: ## Build the container image
 
 hero: ## Regenerate the hero illustration (80s desk)
 	node scripts/gen-hero.mjs > internal/web/static/img/hero-desk.svg
+
+visuals: ## Regenerate docs/architecture.svg and docs/social-preview.png (Node.js, see scripts/visuals)
+	cd scripts/visuals && npm ci && npm run render
 
 clean: ## Remove build outputs and local fake state
 	rm -rf bin .dev

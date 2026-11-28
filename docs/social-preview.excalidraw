@@ -1,10 +1,10 @@
 {
   "type": "excalidraw",
   "version": 2,
-  "source": "http://localhost:43379",
+  "source": "scripts/visuals",
   "elements": [
     {
-      "id": "38pMLQqKsbRC9IX8tTHln",
+      "id": "rectangle-0",
       "type": "rectangle",
       "x": 0,
       "y": 0,
@@ -24,15 +24,15 @@
       "roundness": null,
       "seed": 172350600,
       "version": 2,
-      "versionNonce": 1571406216,
+      "versionNonce": 428099129,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false
     },
     {
-      "id": "2Fd2ATX_D44d5B1ml3-jd",
+      "id": "line-1",
       "type": "line",
       "x": 1098,
       "y": 58.000000000000014,
@@ -52,10 +52,10 @@
       "roundness": null,
       "seed": 184160248,
       "version": 2,
-      "versionNonce": 2079521528,
+      "versionNonce": 240881326,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -295,7 +295,7 @@
       "endArrowhead": null
     },
     {
-      "id": "2SyE-_gI8Z8zCbjf9s0C2",
+      "id": "line-2",
       "type": "line",
       "x": 1200,
       "y": 40,
@@ -315,10 +315,10 @@
       "roundness": null,
       "seed": 1164512136,
       "version": 2,
-      "versionNonce": 755519624,
+      "versionNonce": 844939494,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -494,7 +494,7 @@
       "endArrowhead": null
     },
     {
-      "id": "JYF2sSivtKuWI7RJ5nW4e",
+      "id": "line-3",
       "type": "line",
       "x": 992,
       "y": 231,
@@ -514,10 +514,10 @@
       "roundness": null,
       "seed": 1780830456,
       "version": 2,
-      "versionNonce": 1120459768,
+      "versionNonce": 1851774243,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -693,7 +693,7 @@
       "endArrowhead": null
     },
     {
-      "id": "PG7JsJMmESAxOwQTZXEn7",
+      "id": "text-4",
       "type": "text",
       "x": 70,
       "y": 56,
@@ -713,10 +713,10 @@
       "roundness": null,
       "seed": 843995784,
       "version": 2,
-      "versionNonce": 1337786248,
+      "versionNonce": 599702312,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "GCA License Portal",
@@ -730,7 +730,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "S-2uUnAmHsPQOJebu0R1X",
+      "id": "line-5",
       "type": "line",
       "x": 72,
       "y": 164,
@@ -750,10 +750,10 @@
       "roundness": null,
       "seed": 608203256,
       "version": 2,
-      "versionNonce": 1446681848,
+      "versionNonce": 1346323010,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -777,7 +777,7 @@
       "endArrowhead": null
     },
     {
-      "id": "hjTI-CjqoCQU7-89FO9tv",
+      "id": "text-6",
       "type": "text",
       "x": 70,
       "y": 192,
@@ -797,10 +797,10 @@
       "roundness": null,
       "seed": 330418568,
       "version": 2,
-      "versionNonce": 906219144,
+      "versionNonce": 644684064,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "Self-service Gemini Code Assist licenses",
@@ -814,7 +814,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "K-xcIQRR2T4f2GCv6ypBT",
+      "id": "text-7",
       "type": "text",
       "x": 70,
       "y": 236,
@@ -834,10 +834,10 @@
       "roundness": null,
       "seed": 273642232,
       "version": 2,
-      "versionNonce": 2009873912,
+      "versionNonce": 900584979,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "for your Google Cloud organization —",
@@ -851,7 +851,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "jRktbhZqhk_0XMCWTnfjD",
+      "id": "text-8",
       "type": "text",
       "x": 70,
       "y": 280,
@@ -871,10 +871,10 @@
       "roundness": null,
       "seed": 1959745672,
       "version": 2,
-      "versionNonce": 1754840456,
+      "versionNonce": 2020802955,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "approved in seconds, reclaimed when unused.",
@@ -910,15 +910,15 @@
       },
       "seed": 81155064,
       "version": 2,
-      "versionNonce": 411156216,
+      "versionNonce": 2125191285,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "8p-maBNcrAUCPtlRaBXoi"
+          "id": "emp-label"
         }
       ],
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false
     },
@@ -945,15 +945,15 @@
       },
       "seed": 425920392,
       "version": 2,
-      "versionNonce": 2025311368,
+      "versionNonce": 1058501806,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "ZiUtsyTTffPaIk-vfVfPn"
+          "id": "iap-label"
         }
       ],
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false
     },
@@ -980,20 +980,20 @@
       },
       "seed": 1742279928,
       "version": 2,
-      "versionNonce": 1759453176,
+      "versionNonce": 1037183495,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "AdZGly-YlmU9k3yus-d7R"
+          "id": "app-label"
         }
       ],
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false
     },
     {
-      "id": "gLCCdLxfudbdL_4f-hbqU",
+      "id": "line-12",
       "type": "line",
       "x": 734,
       "y": 370,
@@ -1013,10 +1013,10 @@
       "roundness": null,
       "seed": 1839781512,
       "version": 2,
-      "versionNonce": 1880947592,
+      "versionNonce": 1269582697,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -1214,15 +1214,15 @@
       },
       "seed": 1054586360,
       "version": 2,
-      "versionNonce": 1760059640,
+      "versionNonce": 2112883731,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "NvlL94TKAYKYriCdyINb8"
+          "id": "pool-label"
         }
       ],
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false
     },
@@ -1249,15 +1249,15 @@
       },
       "seed": 1985791368,
       "version": 2,
-      "versionNonce": 1090800264,
+      "versionNonce": 1381785391,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "IOJcjfaoeRsOk01HKMQvm"
+          "id": "dir-label"
         }
       ],
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false
     },
@@ -1284,20 +1284,20 @@
       },
       "seed": 1055012600,
       "version": 2,
-      "versionNonce": 2015461880,
+      "versionNonce": 1964445023,
       "isDeleted": false,
       "boundElements": [
         {
           "type": "text",
-          "id": "01-UwGswwzQN_lOYj4myT"
+          "id": "sql-label"
         }
       ],
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false
     },
     {
-      "id": "4yJPZYjHGxxYnXabfFu2F",
+      "id": "arrow-16",
       "type": "arrow",
       "x": 226,
       "y": 452,
@@ -1317,10 +1317,10 @@
       "roundness": null,
       "seed": 1085985928,
       "version": 2,
-      "versionNonce": 908704136,
+      "versionNonce": 1121268391,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -1341,7 +1341,7 @@
       "elbowed": false
     },
     {
-      "id": "LldNDNxeDSX0q6y6dCInX",
+      "id": "arrow-17",
       "type": "arrow",
       "x": 438,
       "y": 452,
@@ -1361,10 +1361,10 @@
       "roundness": null,
       "seed": 1550882808,
       "version": 2,
-      "versionNonce": 1703838456,
+      "versionNonce": 1480736262,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -1385,7 +1385,7 @@
       "elbowed": false
     },
     {
-      "id": "GdhlQ9Wdu6SXb14R6RItm",
+      "id": "arrow-18",
       "type": "arrow",
       "x": 742,
       "y": 426,
@@ -1405,10 +1405,10 @@
       "roundness": null,
       "seed": 1384055688,
       "version": 2,
-      "versionNonce": 1657358472,
+      "versionNonce": 744112881,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -1429,7 +1429,7 @@
       "elbowed": false
     },
     {
-      "id": "jxsPy_Luwww4YYoTgGoTV",
+      "id": "arrow-19",
       "type": "arrow",
       "x": 742,
       "y": 458,
@@ -1449,10 +1449,10 @@
       "roundness": null,
       "seed": 1535826168,
       "version": 2,
-      "versionNonce": 2142462968,
+      "versionNonce": 399139019,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -1473,7 +1473,7 @@
       "elbowed": false
     },
     {
-      "id": "Iw68OzrEtjazCTgZFbwuf",
+      "id": "arrow-20",
       "type": "arrow",
       "x": 742,
       "y": 488,
@@ -1493,10 +1493,10 @@
       "roundness": null,
       "seed": 434459272,
       "version": 2,
-      "versionNonce": 312407944,
+      "versionNonce": 1075996842,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "points": [
@@ -1517,7 +1517,7 @@
       "elbowed": false
     },
     {
-      "id": "uRTZGJB73kWLegxBtTS9j",
+      "id": "text-21",
       "type": "text",
       "x": 70,
       "y": 560,
@@ -1537,10 +1537,10 @@
       "roundness": null,
       "seed": 1605695992,
       "version": 2,
-      "versionNonce": 613688568,
+      "versionNonce": 1823222208,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269362,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "Go · Terraform · Cloud Run · Apache-2.0",
@@ -1554,7 +1554,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "8p-maBNcrAUCPtlRaBXoi",
+      "id": "emp-label",
       "type": "text",
       "x": 98.376708984375,
       "y": 437.625,
@@ -1574,10 +1574,10 @@
       "roundness": null,
       "seed": 971425416,
       "version": 3,
-      "versionNonce": 236077192,
+      "versionNonce": 275991169,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269365,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "Employee",
@@ -1591,7 +1591,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "ZiUtsyTTffPaIk-vfVfPn",
+      "id": "iap-label",
       "type": "text",
       "x": 296.6884765625,
       "y": 424.5,
@@ -1611,10 +1611,10 @@
       "roundness": null,
       "seed": 1700574600,
       "version": 3,
-      "versionNonce": 1133898744,
+      "versionNonce": 1720479451,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269365,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "IAP\nGoogle SSO",
@@ -1628,7 +1628,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "AdZGly-YlmU9k3yus-d7R",
+      "id": "app-label",
       "type": "text",
       "x": 536.04638671875,
       "y": 419.5,
@@ -1648,10 +1648,10 @@
       "roundness": null,
       "seed": 708625544,
       "version": 3,
-      "versionNonce": 1510535048,
+      "versionNonce": 2031325456,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269365,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "Portal + jobs\non Cloud Run",
@@ -1665,7 +1665,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "NvlL94TKAYKYriCdyINb8",
+      "id": "pool-label",
       "type": "text",
       "x": 887.120361328125,
       "y": 368.875,
@@ -1685,10 +1685,10 @@
       "roundness": null,
       "seed": 373486472,
       "version": 3,
-      "versionNonce": 1525001464,
+      "versionNonce": 1876405600,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269365,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "License pool · Procurement API",
@@ -1702,7 +1702,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "IOJcjfaoeRsOk01HKMQvm",
+      "id": "dir-label",
       "type": "text",
       "x": 907.5205078125,
       "y": 439.75,
@@ -1722,10 +1722,10 @@
       "roundness": null,
       "seed": 531317384,
       "version": 3,
-      "versionNonce": 1901182600,
+      "versionNonce": 1375610520,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269365,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "Enterprise directory\n(AD / Entra ID / LDAP …)",
@@ -1739,7 +1739,7 @@
       "lineHeight": 1.25
     },
     {
-      "id": "01-UwGswwzQN_lOYj4myT",
+      "id": "sql-label",
       "type": "text",
       "x": 914.785400390625,
       "y": 536.875,
@@ -1759,10 +1759,10 @@
       "roundness": null,
       "seed": 355578248,
       "version": 3,
-      "versionNonce": 1419070968,
+      "versionNonce": 1448306063,
       "isDeleted": false,
       "boundElements": null,
-      "updated": 1795820269365,
+      "updated": 1,
       "link": null,
       "locked": false,
       "text": "Cloud SQL · PostgreSQL",
