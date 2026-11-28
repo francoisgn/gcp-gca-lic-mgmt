@@ -13,13 +13,19 @@ import (
 // Read-only shadow mode (GCP_READ_ONLY_SHADOW=true, see gcp/shadow.go): the
 // portal observes Google while another tool stays the only writer.
 //
-// Rule followed by every caller of a Google write: a skipped write changes
-// nothing in the database either. The license is not recorded as assigned,
+// Rule followed by every caller of a Google write: a skipped write never
+// records the action it stands for. The license is not recorded as assigned,
 // not closed as removed, and the user receives no e-mail about an action
-// that did not happen. The database therefore keeps describing Google — it is
-// fed by the reconciliation (deviations) and by the back-port, which only
-// write to the database — and nothing can loop: the same would-be action is
-// simply reported again by the next run of the job.
+// that did not happen. The license records therefore keep describing Google
+// — they are fed by the reconciliation (deviations) and by the back-port,
+// which only write to the database — and nothing can loop: the same would-be
+// action is simply reported again by the next run of the job.
+//
+// What a skipped write does leave in the database:
+//   - one audit entry shadow_skip (see shadowHook);
+//   - for a request started during the shadow mode, its end as FAILED with
+//     an explicit reason (stepError). Requests that were already waiting
+//     (queue, buffer) are not touched: the jobs do not resume them.
 
 // AuditShadowSkip is the audit action of a write skipped in shadow mode.
 const AuditShadowSkip = "shadow_skip"

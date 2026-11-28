@@ -206,12 +206,14 @@ func (s *Service) firstPendingStage(req *store.Request) domain.BufferStage {
 // permanent -> failed request.
 func (s *Service) stepError(ctx context.Context, req *store.Request, stage domain.BufferStage, err error) (*FulfilResult, error) {
 	if shadowSkipped(err) {
-		// Shadow mode: the request ends here (no buffer, no queue: a retry
-		// would be skipped again), the seat reservation is released and no
-		// license is recorded.
+		// Shadow mode, request started during it (form, approval, manual
+		// assignment): it ends here — no buffer, no queue: a retry would be
+		// skipped again — the seat reservation is released and no license is
+		// recorded. Requests already waiting never come here: the queue and
+		// buffer jobs keep them as they are (ProcessQueue, retryEntry).
 		res, ferr := s.failRequest(ctx, req, stage, err)
 		if res != nil {
-			res.Message = "The portal runs in read-only shadow mode: it does not assign licenses yet. Your request was not fulfilled."
+			res.Message = "The portal runs in read-only shadow mode: it does not assign licenses yet. Nothing was granted and your request is closed; submit a new one once the portal assigns licenses."
 		}
 		return res, ferr
 	}
