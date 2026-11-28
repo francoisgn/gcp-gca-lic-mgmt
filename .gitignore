@@ -13,6 +13,9 @@ deploy/terraform/.terraform.lock.hcl
 deploy/terraform/*.tfvars
 !deploy/terraform/example.tfvars
 
+# Python (scripts/tests)
+__pycache__/
+
 # Editors / OS
 .idea/
 .vscode/

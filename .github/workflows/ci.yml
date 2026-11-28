@@ -5,7 +5,8 @@
 #             ├─▶ test      unit + integration on PostgreSQL, -race, coverage        (Go changed)
 #             ├─▶ terraform fmt · init · validate                                   (Terraform changed)
 #             └─▶ image     buildx with GitHub cache → GHCR on master / tags        (Go or Docker changed)
-#   hygiene   actionlint · zizmor · shellcheck · hadolint · markdownlint            (always, ~1 min)
+#   hygiene   actionlint · zizmor · shellcheck · hadolint · markdownlint · tests of
+#             scripts/repo-settings.py                                              (always, ~1 min)
 #   secrets   gitleaks on the commits of the push or of the pull request            (always)
 #   ci-ok     single required check for branch protection                           (always)
 #
@@ -246,6 +247,10 @@ jobs:
       - name: Shell scripts · shellcheck
         if: ${{ !cancelled() }}
         run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
+      # Standard library only; also checks .github/repo-settings.json (fields, topics, required check name).
+      - name: Repository settings · unit tests
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s scripts/tests -v
       - name: Dockerfile · hadolint
         if: ${{ !cancelled() }}
         run: docker run --rm -i hadolint/hadolint:v2.15.1 hadolint --failure-threshold warning - < Dockerfile

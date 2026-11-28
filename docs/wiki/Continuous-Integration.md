@@ -7,7 +7,8 @@ changes ──┬─▶ lint       gofmt · go mod tidy · go vet · staticcheck
           ├─▶ test       unit + integration on PostgreSQL 16, -race, coverage  (Go changed)
           ├─▶ terraform  fmt · init · validate                               (Terraform changed)
           └─▶ image      Docker build (buildx cache) → GHCR on master / tags   (Go or Docker changed)
-hygiene     actionlint · zizmor · shellcheck · hadolint · markdownlint        (always, ~1 min)
+hygiene     actionlint · zizmor · shellcheck · hadolint · markdownlint ·
+            tests of scripts/repo-settings.py                                 (always, ~1 min)
 secrets     gitleaks on the commits of the push or of the pull request        (always)
 CI OK       single result: every job succeeded or was skipped by the filters  (always)
 ```
@@ -39,7 +40,7 @@ Typical durations: *lint* ~2 min, *test* ~3 min (race detector), *terraform* ~10
    - The graph shows each job; a skipped job (grey) was not needed by the path filters.
    - **Summary** of the run: *Test coverage* table (total + service / store / web packages) and the `coverage` artifact (7 days).
    - A red job → click it → the failing step is expanded; `govulncheck` prints the vulnerable module and the fixed version, `gofmt` the files to format.
-3. **Pull request** — the *Checks* section; make **CI OK** the only required check in *Settings → Branches → Branch protection* (it is green when every job passed or was legitimately skipped, and it is never skipped itself).
+3. **Pull request** — the *Checks* section; **CI OK** is the only required check of `master`, set by the ruleset of [Repository settings](#repository-settings) (it is green when every job passed or was legitimately skipped, and it is never skipped itself).
 4. **Container image** — after a merge on `master` or a `v*` tag: *Packages* on the repository page → `gcp-gca-lic-mgmt`, tags `sha-xxxxxxx`, `master`, `latest`, `1.2.3`.
    ```bash
    docker run --rm -p 8080:8080 ghcr.io/francoisgn/gcp-gca-lic-mgmt:latest   # needs a DATABASE_URL, see Local Development
@@ -56,6 +57,7 @@ go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 make db && make test-int        # same tests as CI, race detector on
 terraform -chdir=deploy/terraform fmt -check -recursive
 shellcheck $(git ls-files '*.sh')
+python3 -m unittest discover -s scripts/tests   # repository settings: script and file
 npx --yes markdownlint-cli2@0.24.2   # rules in .markdownlint-cli2.jsonc
 ```
 
@@ -72,7 +74,54 @@ npx --yes markdownlint-cli2@0.24.2   # rules in .markdownlint-cli2.jsonc
 | test | `TEST_DATABASE_URL` / connection refused | PostgreSQL service not healthy: re-run once |
 | test | unexpected `TIMEOUT` outcome | a budget of `internal/testenv` too short for the race detector: tests that need a timeout use the hanging markers (`slow`, `edslow`…), never a short budget |
 | secrets | `leaks found` | remove the secret, **rotate it**, rewrite the commit if not pushed to `master`; a false positive goes in `.gitleaksignore` (fingerprint) or gets an inline `# gitleaks:allow` |
-| image | push denied | *Settings → Actions → General → Workflow permissions*: read and write, or package settings → *Manage Actions access* |
+| image | push denied | package settings → *Manage Actions access*: give this repository the *Write* role (the job declares `packages: write` itself; the default permission of the workflow token stays read-only, see [Repository settings](#repository-settings)) |
+| Settings (weekly) | `Drift` | a setting was changed by hand: set it back, or change `.github/repo-settings.json` by pull request |
+| Settings | `security.<setting> not read` / `not applied` … `HTTP 403` or `404` | `REPO_ADMIN_TOKEN` expired or without *Administration: read and write* on this repository; or the feature is not available for the repository |
+
+## Repository settings
+
+The settings of the GitHub repository are a file, `.github/repo-settings.json`, applied by `scripts/repo-settings.py` (Python standard library, no dependency). **A setting is changed by a pull request on that file, never by hand in *Settings***: the change is reviewed, dated and can be reverted like the code.
+
+| Section | What it controls |
+|---|---|
+| `repository` | description, merge options (`allow_merge_commit`, `delete_branch_on_merge`) — the fields listed in `REPO_FIELDS` of the script |
+| `topics` | the full list of topics |
+| `rulesets` | the ruleset of the default branch: no deletion, no force-push, changes through a pull request (no approval required — single maintainer — but every review thread resolved), **CI OK** green. No bypass: in an emergency, disable the ruleset in *Settings → Rules*, then run *Settings* again to restore it |
+| `security` | Dependabot alerts and security updates, secret scanning and push protection, private vulnerability reporting, default permission of the workflow token (`read`) and *Allow GitHub Actions to approve pull requests* (off), CodeQL default setup |
+
+A section or a setting absent from the file is left as it is; a ruleset absent from the file is never deleted.
+
+Workflow `.github/workflows/settings.yml` (*Settings*):
+
+| When | What |
+|---|---|
+| Push to `master` changing the file, the script or the workflow; *Run workflow* on `master` | prints the plan and **applies** it |
+| Every Monday; *Run workflow* on another branch | **drift check**: compares, changes nothing, fails when a setting differs from the file (changed by hand) |
+
+Each security setting is read and written on its own: a refused call (missing permission, feature not available) is reported for that setting, the others are applied, and the run fails. The required check **CI OK** is not tied to an application id: on a repository where other people or applications can write, add `integration_id` (the id of GitHub Actions) next to `context` in the file.
+
+**One manual step, once** — the token of a workflow cannot administer its repository, so the owner creates one:
+
+1. GitHub → profile picture → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* → *Generate new token*.
+2. *Resource owner*: the owner of the repository. *Repository access*: **Only select repositories** → this repository only. Choose an expiration date and note it.
+3. *Repository permissions*: **Administration: Read and write**. *Metadata: Read-only* is added automatically. Nothing else, no account permission.
+4. Repository → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*: name `REPO_ADMIN_TOKEN`, value the token.
+5. *Actions* → *Settings* → *Run workflow* on `master`: the first run applies the file.
+
+Without the secret the run is green with a *Settings not applied* warning. Locally, `GH_TOKEN=… python3 scripts/repo-settings.py --repo owner/name` prints the plan without changing anything (exit code 2 when there are gaps).
+
+Every call is covered by these two permissions, per the GitHub REST documentation ([permissions required for fine-grained tokens](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens)):
+
+| Setting | Read (`GET`) | Write | Permission (read / write) |
+|---|---|---|---|
+| `repository`, secret scanning, push protection | `/repos/{owner}/{repo}` | `PATCH` the same | Metadata: read / Administration: write |
+| `topics` | `…/topics` | `PUT` | Metadata: read / Administration: write |
+| `rulesets` | `…/rulesets`, `…/rulesets/{id}` | `POST`, `PUT` | Metadata: read / Administration: write |
+| Dependabot alerts | `…/vulnerability-alerts` | `PUT`, `DELETE` | Administration: read / write |
+| Dependabot security updates | `…/automated-security-fixes` | `PUT`, `DELETE` | Administration: read / write |
+| Private vulnerability reporting | `…/private-vulnerability-reporting` | `PUT`, `DELETE` | Metadata: read / Administration: write |
+| Workflow token permission, approval of pull requests | `…/actions/permissions/workflow` | `PUT` | Administration: read / write |
+| CodeQL default setup | `…/code-scanning/default-setup` | `PATCH` | Administration: read / write |
 
 ## Releases
 
