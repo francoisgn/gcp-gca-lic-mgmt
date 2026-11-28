@@ -2,7 +2,7 @@
 # GitLab CI/CD — same checks as .github/workflows/ci.yml, plus the delivery to
 # Google Cloud with Workload Identity Federation (no service account key).
 #
-#   lint ──┬─ lint:go         gofmt · go vet · staticcheck · govulncheck
+#   lint ──┬─ lint:go         gofmt · go mod tidy · go vet · staticcheck · govulncheck
 #          ├─ lint:terraform  fmt · init · validate
 #          └─ lint:secrets    gitleaks on the history
 #   test ──── test            unit + integration on PostgreSQL 16, -race, coverage
@@ -75,6 +75,7 @@ lint:go:
   script:
     - unformatted=$(gofmt -l $(git ls-files '*.go'))
     - if [ -n "$unformatted" ]; then echo "gofmt needed on:" $unformatted; exit 1; fi
+    - go mod tidy -diff
     - go vet ./...
     - go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
     - go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
