@@ -1,19 +1,55 @@
-# Weekly, grouped dependency updates (one PR per ecosystem).
+# Weekly version updates, one grouped pull request per ecosystem. A new release
+# waits 7 days before it is proposed (cooldown): time for a bad release to be
+# noticed and withdrawn. Security updates are not delayed by the cooldown and
+# are not limited by open-pull-requests-limit; they need "Dependabot security
+# updates" to be enabled in the repository settings.
 version: 2
 updates:
+  # Go modules. Minor and patch releases together; a major release comes alone.
   - package-ecosystem: gomod
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
     groups:
-      go-modules: { patterns: ["*"] }
+      go-modules:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Actions are pinned by commit SHA with the version as a comment: Dependabot bumps both.
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
     groups:
       actions: { patterns: ["*"] }
+
+  # Base images of the Dockerfile. The Go minor is raised by hand, together
+  # with go.mod, the workflows and .gitlab-ci.yml: only patch tags are proposed.
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: golang
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Terraform providers (deploy/terraform/versions.tf).
   - package-ecosystem: terraform
     directory: /deploy/terraform
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      terraform: { patterns: ["*"] }
+
+  # Node tooling that renders the documentation visuals (not shipped in the image).
+  - package-ecosystem: npm
+    directory: /scripts/visuals
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      visuals: { patterns: ["*"] }

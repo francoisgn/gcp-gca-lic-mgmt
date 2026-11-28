@@ -1,0 +1,89 @@
+name: Security scan
+
+# A vulnerability is published without a commit: CI only sees it at the next
+# push. This workflow re-checks the default branch every week (and on demand):
+#   govulncheck  known vulnerabilities reachable from the code, with the
+#                latest Go patch release (standard library included);
+#   trivy        declared dependencies (go.mod, lockfiles) with a HIGH or
+#                CRITICAL vulnerability that has a fix, reachable or not, and
+#                a report of the Terraform / Dockerfile misconfigurations;
+#   gitleaks     the whole history, with the current rules.
+# It only reads and reports: nothing is built, published or deployed, and no
+# secret is needed. A red run is the signal; GitHub notifies the person who
+# last edited the schedule. Dependabot (dependabot.yml) opens the update pull
+# requests; this workflow tells when one of them has become urgent.
+on:
+  schedule:
+    - cron: "23 5 * * 1" # Monday 05:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26" # the minor of go.mod, latest patch
+          check-latest: true
+          cache: false
+      # Same pinned version as ci.yml and .gitlab-ci.yml; the vulnerability
+      # database is always the current one.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  trivy:
+    name: Trivy (dependencies, IaC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dependencies · HIGH and CRITICAL with a fix
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm -v "$PWD":/src:ro aquasec/trivy:0.76.2 fs /src \
+            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+      # Report only (exit code 0): make it blocking with --exit-code 1 once the
+      # findings have been triaged (accepted ones go in a .trivyignore file).
+      - name: Terraform and Dockerfile · misconfigurations (report)
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Trivy misconfigurations (HIGH, CRITICAL) — report only"
+            echo '```'
+            docker run --rm -v "$PWD":/src:ro aquasec/trivy:0.76.2 config /src \
+              --severity HIGH,CRITICAL --exit-code 0 2>&1 | tail -n 200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  gitleaks:
+    name: Secret scan (history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Scheduled and manual runs scan every commit; .gitleaksignore applies.
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

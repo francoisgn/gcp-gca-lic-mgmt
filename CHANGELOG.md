@@ -46,6 +46,15 @@ All notable changes of the GCA License Portal. Format: [Keep a Changelog](https:
 - Flaky tests under the race detector on busy CI runners: realistic time budgets in the test environment (the timeout tests use hanging calls, not short budgets).
 - *Publish wiki* no longer fails while the wiki repository does not exist: it warns and skips.
 
+### Continuous integration
+- **CI runs on every pull request** (same repository, forks, Dependabot) and on `master`, no longer on every branch push with the pull request run skipped: the skipped *CI OK* of the pull request event satisfied a required check whatever the push run said. *CI OK* now always runs and fails unless every job passed or was skipped by the path filters.
+- New *Workflows, scripts, docs* job: actionlint, zizmor, shellcheck, hadolint and markdownlint (dead anchors, broken tables); `go mod tidy -diff` in *Lint* (also in `.gitlab-ci.yml`).
+- Workflows hardened: actions pinned by commit SHA, no permission at workflow level, checkouts without persisted credentials, a timeout on every job.
+- **Weekly security scan** (`.github/workflows/security.yml`): `govulncheck`, Trivy on the dependencies and gitleaks on the whole history, on the default branch, without a push.
+- Dependabot: 7-day cooldown, npm ecosystem for `scripts/visuals`, Terraform providers grouped, Go major updates apart, the Go minor of the base image left to a deliberate change.
+- `.coderabbit.yaml` (review instructions per area), `CONTRIBUTING.md`, a pull request template; `SECURITY.md` gains the supported versions and the scope.
+- The image declares its user by number (`65532`, the distroless `nonroot`).
+
 ### Security
 - OpenTelemetry modules raised to v1.47.0 (`go.opentelemetry.io/otel`, `/trace`, `/metric`): fixes GO-2026-6974, reachable through the Google client libraries and the tracker HTTP client, and GO-2026-6975.
 
