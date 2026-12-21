@@ -1,25 +1,49 @@
-# GCA License Portal
+<!-- readme:banner slot: docs/assets/header.png (2560x720) to be made, house-style §2. Until then the README starts at the title. -->
+<!--
+<p align="center">
+  <img src="docs/assets/header.png" width="100%" alt="GCA portal banner: employees, the portal and the Gemini Code Assist seat pool">
+</p>
+-->
 
-[![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](go.mod)
-![Terraform](https://img.shields.io/badge/Terraform-Google_Cloud-844FBA?logo=terraform&logoColor=white)
-![Cloud Run](https://img.shields.io/badge/Cloud_Run-service_%2B_jobs-4285F4?logo=googlecloud&logoColor=white)
-![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
-[![CI](https://github.com/francoisgn/gcp-gca-lic-mgmt/actions/workflows/ci.yml/badge.svg)](https://github.com/francoisgn/gcp-gca-lic-mgmt/actions/workflows/ci.yml)
-![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/francoisgn/gcp-gca-lic-mgmt?utm_source=oss&utm_medium=github&utm_campaign=francoisgn%2Fgcp-gca-lic-mgmt&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-francoisgn-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/francoisgn)
+<h1 align="center">GCA License Portal</h1>
 
-> A self-service portal that governs Gemini Code Assist Standard / Enterprise licenses in a Google Cloud
-> organization: eligible employees get a license in seconds, unused licenses go back to the pool, administrators
-> keep control and Google stays the source of truth.
+<p align="center">
+  <strong>A self-service portal that governs Gemini Code Assist seats in a Google Cloud organization: eligible employees get one in seconds, unused seats go back to the pool, Google stays the source of truth.</strong><br>
+  <sub>self-service requests · waiting list and buffer · reclaim and audit · Go on Cloud Run behind IAP · Terraform · organization-agnostic</sub>
+</p>
+
+<p align="center">
+  <a href="https://buymeacoffee.com/francoisgn"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&amp;logoColor=black"></a>
+</p>
+
+<p align="center"><sub>English &nbsp;|&nbsp; license <a href="LICENSE">Apache-2.0</a></sub></p>
+
+<p align="center">
+  <a href="go.mod"><img alt="Go 1.26" src="https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&amp;logoColor=white"></a>
+  <a href="deploy/terraform"><img alt="Terraform Google Cloud" src="https://img.shields.io/badge/Terraform-Google_Cloud-844FBA?logo=terraform&amp;logoColor=white"></a>
+  <a href="deploy/terraform"><img alt="Cloud Run service and jobs" src="https://img.shields.io/badge/Cloud_Run-service_%2B_jobs-4285F4?logo=googlecloud&amp;logoColor=white"></a>
+  <a href="docker-compose.yml"><img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&amp;logoColor=white"></a>
+  <a href="https://github.com/francoisgn/gcp-gca-lic-mgmt/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/francoisgn/gcp-gca-lic-mgmt/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://coderabbit.ai"><img alt="CodeRabbit reviews" src="https://img.shields.io/coderabbit/prs/github/francoisgn/gcp-gca-lic-mgmt?label=CodeRabbit%20reviews&amp;labelColor=171717&amp;color=FF570A"></a>
+  <a href="LICENSE"><img alt="license Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+</p>
+
+> [!IMPORTANT]
+> Status: **alpha** (`0.1.0-alpha.1`, see the [changelog](CHANGELOG.md)). The feature set is complete and validated
+> with the simulators, not yet run against the real Google APIs and a real directory. An independent community tool,
+> not a Google product.
+
+## TL;DR
+
+- 🟢 One Go binary on Cloud Run behind Identity-Aware Proxy, a PostgreSQL database, Terraform for the whole deployment.
+- 🟢 Plugs into your enterprise directory to decide who is eligible, and into the official Cloud Commerce Consumer Procurement API to assign and remove licenses.
+- 🟠 Alpha: validated with simulators only; the first run against the real Google APIs is still to do.
+- 🔴 Never stores a secret in git or a service account key; every decision is taken and checked on the server.
 
 ![Landing page of a user with an active license: progress panel on the left, license dates, last usage and the removal date if unused on the right](docs/wiki/images/landing-active.png)
 
-**TL;DR**: one Go binary on Cloud Run behind Identity-Aware Proxy, a PostgreSQL database, Terraform for the whole
-deployment. It plugs into your enterprise directory to decide who is eligible, and into the official Cloud
-Commerce Consumer Procurement API to assign and remove licenses. Status: **alpha** (`0.1.0-alpha.1`, see the
-[changelog](CHANGELOG.md)); the feature set is complete and validated with the simulators, not yet run against
-the real Google APIs and a real directory. An independent community tool, not a Google product.
+In words: the landing page shows the user's request progress, the license dates, the last usage and the date the
+license is removed if it stays unused.
 
 ## Why
 
@@ -60,7 +84,7 @@ directory's URL, authentication and field names are configuration; the shipped v
 
 More screens: [observability](docs/wiki/images/observability.png), [mobile](docs/wiki/images/mobile.png).
 
-## Architecture
+## How it works
 
 <p align="center"><img src="docs/architecture.svg" alt="Architecture: an employee or admin reaches the Cloud Run service gcalm-web through Identity-Aware Proxy (optionally behind an external HTTPS load balancer); Cloud Scheduler runs six Cloud Run jobs from the same Go binary and image; state in Cloud SQL for PostgreSQL 16, secrets from Secret Manager, images in Artifact Registry pushed by a keyless GitLab CI/CD pipeline through Workload Identity Federation; the portal calls the Cloud Commerce Consumer Procurement API and the Cloud Identity Groups API on the Google side, and the enterprise directory, an SMTP relay and GitLab or Jira on your side" width="100%"></p>
 <sub>Generated: the diagram is drawn by <a href="scripts/visuals/architecture.spec.cjs">a spec file</a> and rendered with
@@ -187,6 +211,35 @@ All documentation is versioned in [`docs/wiki/`](docs/wiki) and mirrored to the 
 Everything after `0.1.0-alpha.1` is under *Unreleased* in the [changelog](CHANGELOG.md), with the breaking
 changes called out.
 
+## Source map
+
+<!-- readme:begin sitemap -->
+```text
+cmd/                  — gcalm (the portal: web service, jobs, maintenance mode) and edsim (enterprise directory simulator)
+internal/             — application code: web, services, store and migrations, Google clients, directory, mail, policy
+config/               — roles, business rules and integration settings (YAML)
+deploy/               — the whole Google Cloud deployment (Terraform)
+docs/                 — wiki pages (docs/wiki, mirrored to the wiki), architecture diagram, social preview
+scripts/              — rollout, changelog and CI helpers; scripts/visuals regenerates the diagram and the preview
+Makefile              — db, run, test, test-int, lint, visuals
+Dockerfile            — the single container image (service and jobs)
+docker-compose.yml    — local stack: PostgreSQL, directory simulator, portal
+.gitlab-ci.yml        — keyless deployment to Cloud Run through Workload Identity Federation
+go.mod                — Go module (Go 1.26)
+go.sum                — pinned module checksums
+DESIGN.md             — design language of the pages
+CLAUDE.md             — rules for Claude Code (rules for every coding agent: AGENTS.md)
+AGENTS.md             — rules for coding agents
+CONTRIBUTING.md       — how to contribute
+SECURITY.md           — private vulnerability reporting
+CHANGELOG.md          — release notes
+NOTICE                — trademarks and attributions
+THIRD_PARTY_NOTICES.md — third-party licences
+LICENSE               — Apache-2.0
+README.md             — this page
+```
+<!-- readme:end sitemap -->
+
 ## Development
 
 Requirements: Go 1.26 or later, and Docker for the database.
@@ -199,9 +252,13 @@ make test-int  # unit + integration tests, race detector (needs `make db`)
 make lint      # gofmt + go vet
 ```
 
-`make help` lists the other targets. Issues and pull requests are welcome: run `make lint` and `make test-int`
-before opening a pull request. More in [Local development](docs/wiki/Local-Development.md) and
+`make help` lists the other targets. More in [Local development](docs/wiki/Local-Development.md) and
 [Testing](docs/wiki/Testing.md); see also [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## Contributing
+
+Issues and pull requests are welcome: run `make lint` and `make test-int` before opening a pull request. The rules
+are in [CONTRIBUTING.md](CONTRIBUTING.md); coding agents follow [AGENTS.md](AGENTS.md).
 
 **Running a fork?** Tell upstream what you change in it: a bug fixed, a rule adjusted, something that was hard to
 adapt. Open a [fork notice](https://github.com/francoisgn/gcp-gca-lic-mgmt/issues/new?template=fork-change.yml)
@@ -215,11 +272,8 @@ this project is not affiliated with or endorsed by Google (see [NOTICE](NOTICE))
 
 ## Support
 
-<p align="center">
-  If the portal saves you an afternoon of assigning licenses by hand, you can buy me a coffee:
-</p>
+If the portal saves you an afternoon of assigning licenses by hand, you can buy me a coffee:
 
 <p align="center">
-  <a href="https://buymeacoffee.com/francoisgn"><img alt="Buy Me a Coffee"
-    src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-francoisgn-FFDD00?logo=buymeacoffee&logoColor=black"></a>
+  <a href="https://buymeacoffee.com/francoisgn"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?logo=buymeacoffee&amp;logoColor=black"></a>
 </p>
