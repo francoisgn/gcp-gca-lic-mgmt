@@ -2,7 +2,6 @@
 // Regenerates the repository visuals from the spec files of this directory:
 //
 //   architecture.spec.cjs    -> docs/architecture.excalidraw, docs/architecture.svg
-//   social-preview.spec.cjs  -> docs/social-preview.excalidraw, docs/social-preview.png
 //
 //   node render.cjs            render, then update the files of docs/ that changed
 //   node render.cjs --check    render, compare with docs/, exit 1 on a difference
@@ -19,7 +18,6 @@ const BUILD = path.join(HERE, '.build');
 const DOCS = path.resolve(HERE, '..', '..', 'docs');
 const SCENES = [
   { name: 'architecture', image: 'svg' },
-  { name: 'social-preview', image: 'png' },
 ];
 
 function loadPlaywright() {
