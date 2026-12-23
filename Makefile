@@ -42,7 +42,7 @@ docker: ## Build the container image
 hero: ## Regenerate the hero illustration (80s desk)
 	node scripts/gen-hero.mjs > internal/web/static/img/hero-desk.svg
 
-visuals: ## Regenerate docs/architecture.svg and docs/social-preview.png (Node.js, see scripts/visuals)
+visuals: ## Regenerate docs/architecture.svg (Node.js, see scripts/visuals)
 	cd scripts/visuals && npm ci && npm run render
 
 clean: ## Remove build outputs and local fake state

@@ -1,9 +1,6 @@
-<!-- readme:banner slot: docs/assets/header.png (2560x720) to be made, house-style §2. Until then the README starts at the title. -->
-<!--
 <p align="center">
-  <img src="docs/assets/header.png" width="100%" alt="GCA portal banner: employees, the portal and the Gemini Code Assist seat pool">
+  <img src="docs/assets/header.png" width="100%" alt="GCA License Portal banner: an isometric desk where three employees, drawn as pawns, stand before a beige 1980s computer, the portal, next to a tray of green keycaps, the seat pool; one keycap is on its way from the tray to an employee">
 </p>
--->
 
 <h1 align="center">GCA License Portal</h1>
 
@@ -117,7 +114,7 @@ No front-end build chain: server-rendered `html/template`, vanilla JavaScript, e
 | [`config/`](config) | Roles, business rules and integration settings (YAML) |
 | [`deploy/terraform/`](deploy/terraform) | The whole Google Cloud deployment |
 | [`docs/wiki/`](docs/wiki) | The documentation, mirrored to the wiki |
-| [`scripts/`](scripts) | Rollout, changelog and CI helpers; [`scripts/visuals/`](scripts/visuals) regenerates the diagram and the social preview |
+| [`scripts/`](scripts) | Rollout, changelog and CI helpers; [`scripts/visuals/`](scripts/visuals) regenerates the diagram; the banner and the social preview come from [`docs/assets/src/`](docs/assets/src) |
 
 Details: [Architecture](docs/wiki/Architecture.md), [Architecture decisions](docs/wiki/Architecture-Decisions.md),
 [Scheduled jobs](docs/wiki/Scheduled-Jobs.md).
@@ -219,8 +216,8 @@ cmd/                  — gcalm (the portal: web service, jobs, maintenance mode
 internal/             — application code: web, services, store and migrations, Google clients, directory, mail, policy
 config/               — roles, business rules and integration settings (YAML)
 deploy/               — the whole Google Cloud deployment (Terraform)
-docs/                 — wiki pages (docs/wiki, mirrored to the wiki), architecture diagram, social preview
-scripts/              — rollout, changelog and CI helpers; scripts/visuals regenerates the diagram and the preview
+docs/                 — wiki pages (docs/wiki, mirrored to the wiki), architecture diagram, banner and social preview (docs/assets)
+scripts/              — rollout, changelog and CI helpers; scripts/visuals regenerates the diagram
 Makefile              — db, run, test, test-int, lint, visuals
 Dockerfile            — the single container image (service and jobs)
 docker-compose.yml    — local stack: PostgreSQL, directory simulator, portal
