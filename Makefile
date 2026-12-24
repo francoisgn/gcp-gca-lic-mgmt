@@ -42,8 +42,9 @@ docker: ## Build the container image
 hero: ## Regenerate the hero illustration (80s desk)
 	node scripts/gen-hero.mjs > internal/web/static/img/hero-desk.svg
 
-visuals: ## Regenerate docs/architecture.svg (Node.js, see scripts/visuals)
-	cd scripts/visuals && npm ci && npm run render
+visuals: ## Regenerate the README diagrams (needs CHROME and EXCALIDRAW_TOOLS, see docs/diagrams)
+	python3 docs/diagrams/gen.py docs/diagrams
+	python3 docs/diagrams/render.py docs/diagrams functional functional-dark architecture architecture-dark
 
 clean: ## Remove build outputs and local fake state
 	rm -rf bin .dev
