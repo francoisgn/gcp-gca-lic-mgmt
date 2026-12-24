@@ -1,6 +1,6 @@
 // Generates the two README visuals as self-contained sources (font embedded, no network at render time):
 //
-//   docs/assets/header.svg           README banner, 1280 x 360 (rendered at 2x)
+//   docs/assets/banner.svg           README banner, 1280 x 360 (rendered at 2x)
 //   docs/assets/social-preview.html  GitHub social preview, 1280 x 640
 //
 //   node docs/assets/src/gen-visuals.mjs      (docs/assets/src/render-visuals.sh runs it, then renders the PNGs)
@@ -246,7 +246,7 @@ const social = `<!doctype html>
 <meta charset="utf-8">
 <title>GCA License Portal social preview</title>
 <!-- ${GENERATED}
-     GitHub social preview, 1280 x 640. Same drawing and name as header.svg. Font: JetBrains Mono (SIL OFL 1.1), embedded. -->
+     GitHub social preview, 1280 x 640. Same drawing and name as banner.svg. Font: JetBrains Mono (SIL OFL 1.1), embedded. -->
 <style>
 ${FONT_FACE}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -285,6 +285,6 @@ ${SC.body}
 </html>
 `;
 
-writeFileSync(join(ASSETS, 'header.svg'), header);
+writeFileSync(join(ASSETS, 'banner.svg'), header);
 writeFileSync(join(ASSETS, 'social-preview.html'), social);
-console.log('ok: header.svg, social-preview.html');
+console.log('ok: banner.svg, social-preview.html');
