@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/header.png" width="100%" alt="GCA License Portal banner: an isometric desk where three employees, drawn as pawns, stand before a beige 1980s computer, the portal, next to a tray of green keycaps, the seat pool; one keycap is on its way from the tray to an employee">
+  <img src="docs/assets/banner.png" width="100%" alt="GCA License Portal banner: an isometric desk where three employees, drawn as pawns, stand before a beige 1980s computer, the portal, next to a tray of green keycaps, the seat pool; one keycap is on its way from the tray to an employee">
 </p>
 
 <h1 align="center">GCA License Portal</h1>

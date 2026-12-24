@@ -2,7 +2,7 @@
 
 | Output | Used by |
 |---|---|
-| [`../header.png`](../header.png) (2560×720, a 1280×360 source at 2x, transparent corners) | the top of the [README](../../../README.md) |
+| [`../banner.png`](../banner.png) (2560×720, a 1280×360 source at 2x, transparent corners) | the top of the [README](../../../README.md) |
 | [`../social-preview.png`](../social-preview.png) (1280×640) | the repository's social preview, uploaded by hand: *Settings → General → Social preview* |
 
 Both show the same drawing and the same name: an isometric desk in the family of the portal's landing illustration
@@ -12,7 +12,7 @@ employee.
 
 ## Source of truth
 
-**[`gen-visuals.mjs`](gen-visuals.mjs) is the source.** It writes `../header.svg` and `../social-preview.html`
+**[`gen-visuals.mjs`](gen-visuals.mjs) is the source.** It writes `../banner.svg` and `../social-preview.html`
 (one drawing, two layouts), which are generated and self-contained: do not edit them by hand.
 
 | File | Role |
