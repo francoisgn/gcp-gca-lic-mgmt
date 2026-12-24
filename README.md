@@ -83,15 +83,39 @@ More screens: [observability](docs/wiki/images/observability.png), [mobile](docs
 
 ## How it works
 
-<p align="center"><img src="docs/architecture.svg" alt="Architecture: an employee or admin reaches the Cloud Run service gcalm-web through Identity-Aware Proxy (optionally behind an external HTTPS load balancer); Cloud Scheduler runs six Cloud Run jobs from the same Go binary and image; state in Cloud SQL for PostgreSQL 16, secrets from Secret Manager, images in Artifact Registry pushed by a keyless GitLab CI/CD pipeline through Workload Identity Federation; the portal calls the Cloud Commerce Consumer Procurement API and the Cloud Identity Groups API on the Google side, and the enterprise directory, an SMTP relay and GitLab or Jira on your side" width="100%"></p>
-<sub>Generated: the diagram is drawn by <a href="scripts/visuals/architecture.spec.cjs">a spec file</a> and rendered with
-Excalidraw's own exporter (<code>make visuals</code>, see <a href="scripts/visuals/README.md">scripts/visuals</a>). The
-<a href="docs/architecture.excalidraw">.excalidraw scene</a> is an output too: open it on excalidraw.com to look around, not to edit.</sub>
+### The path of a license
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/functional-dark.svg">
+    <img src="docs/diagrams/functional.svg" width="100%" alt="How a license reaches an employee: the employee signs in with Google through Identity-Aware Proxy and fills the request form; the directory check sends an eligible request to the seat check and lets a refused one be escalated with a reason to an administrator, whose approval leads to the same seat check; no free seat leads to the waiting list, a reserved seat to the grant of the Gemini IAM roles then the license, retried from a buffer after a timeout; the purge removes expired or unused licenses and the freed seat goes to the next person waiting">
+  </picture>
+</p>
+
+| Step | What happens |
+|---|---|
+| Sign-in and form | The employee signs in with Google through Identity-Aware Proxy, confirms the training, then gives a duration and the usage details |
+| Directory check | The portal asks the enterprise directory. Eligible: account status, role-code format and business unit accepted by the policy, role code in the allowlist. Directory unavailable: the draft is kept and the user tries again later |
+| Escalation | Not eligible, or an external account: the employee can send the request to an administrator with a written reason. Approved, it goes on to the seat check; rejected, it is closed |
+| Seat check | The free seats of the Google license pool, minus the seats already reserved. One is free: it is reserved for the request. None: the request joins the waiting list |
+| Grant | The user joins the Google group that carries the Gemini IAM roles, then receives the license. Google times out: the request goes to the buffer, keeps its seat, and is retried in the background |
+| License active | The user gets a confirmation e-mail |
+| Purge | Expired licenses, and unused ones unless an administrator reserved them, are removed. The freed seat goes to the next person on the waiting list |
+
+### What it is made of
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture-dark.svg">
+    <img src="docs/diagrams/architecture.svg" width="100%" alt="What the portal is made of: in this repository, the Go code of cmd/gcalm and internal and the YAML files of config go into one container image, built by the GitHub workflows and by the GitLab pipeline, and Terraform creates the Google Cloud project's resources; in that project, the GitLab pipeline pushes the image to Artifact Registry and rolls it out to the Cloud Run service gcalm-web, behind Identity-Aware Proxy, and to the Cloud Run jobs started by Cloud Scheduler, which share Cloud SQL and Secret Manager; the service and the jobs call Google's Consumer Procurement and Cloud Identity APIs and your directory, SMTP relay and GitLab or Jira">
+  </picture>
+</p>
 
 - **One Go binary, one container image.** It runs as the Cloud Run service `gcalm-web` behind Identity-Aware
   Proxy, and as six Cloud Run jobs (`gcalm job <name>`) started by Cloud Scheduler: `buffer-retry`, `queue`,
   `subscription-refresh`, `purge`, `directory-recheck`, `housekeeping`.
-- **State** in Cloud SQL for PostgreSQL 16; migrations are embedded and run at start-up.
+- **State** in Cloud SQL for PostgreSQL 16; migrations are embedded and run at start-up. Secret Manager passes the
+  database URL, the directory key, the tracker token and the SMTP password as environment variables.
 - **Google side**: Cloud Commerce Consumer Procurement API (orders, license pool, assign / unassign) and Cloud
   Identity Groups API (the group that carries the Gemini IAM roles).
 - **Your side**: an enterprise directory reachable over HTTP (path, field names and authentication are
@@ -100,8 +124,9 @@ Excalidraw's own exporter (<code>make visuals</code>, see <a href="scripts/visua
 - **Optional load balancer** (`enable_load_balancer`, off by default): custom domain with a managed certificate,
   a single Identity-Aware Proxy on the backend services, request logs, and maintenance pages served by the same
   image (`APP_MODE=maintenance`: HTTP 503 with `Retry-After`, no database).
-- **Delivery**: GitHub Actions runs lint and tests and publishes the image to GHCR. `.gitlab-ci.yml` deploys to
-  Cloud Run without any key, through Workload Identity Federation; the deployer can be bound to a single branch
+- **Delivery**: GitHub Actions runs lint and tests and publishes the image to GHCR. `.gitlab-ci.yml` pushes
+  the image to Artifact Registry and rolls it out to Cloud Run (`scripts/rollout.sh`) without any key, through
+  Workload Identity Federation; the deployer can be bound to a single branch
   (`deploy_branch`).
 
 No front-end build chain: server-rendered `html/template`, vanilla JavaScript, everything embedded in the binary.
@@ -114,7 +139,7 @@ No front-end build chain: server-rendered `html/template`, vanilla JavaScript, e
 | [`config/`](config) | Roles, business rules and integration settings (YAML) |
 | [`deploy/terraform/`](deploy/terraform) | The whole Google Cloud deployment |
 | [`docs/wiki/`](docs/wiki) | The documentation, mirrored to the wiki |
-| [`scripts/`](scripts) | Rollout, changelog and CI helpers; [`scripts/visuals/`](scripts/visuals) regenerates the diagram; the banner and the social preview come from [`docs/assets/src/`](docs/assets/src) |
+| [`scripts/`](scripts) | Rollout, changelog and CI helpers; the diagrams come from [`docs/diagrams/`](docs/diagrams), the banner and the social preview come from [`docs/assets/src/`](docs/assets/src) |
 
 Details: [Architecture](docs/wiki/Architecture.md), [Architecture decisions](docs/wiki/Architecture-Decisions.md),
 [Scheduled jobs](docs/wiki/Scheduled-Jobs.md).
@@ -216,8 +241,8 @@ cmd/                  — gcalm (the portal: web service, jobs, maintenance mode
 internal/             — application code: web, services, store and migrations, Google clients, directory, mail, policy
 config/               — roles, business rules and integration settings (YAML)
 deploy/               — the whole Google Cloud deployment (Terraform)
-docs/                 — wiki pages (docs/wiki, mirrored to the wiki), architecture diagram, banner and social preview (docs/assets)
-scripts/              — rollout, changelog and CI helpers; scripts/visuals regenerates the diagram
+docs/                 — wiki pages (docs/wiki, mirrored to the wiki), README diagrams (docs/diagrams), banner and social preview (docs/assets)
+scripts/              — rollout, changelog and CI helpers
 Makefile              — db, run, test, test-int, lint, visuals
 Dockerfile            — the single container image (service and jobs)
 docker-compose.yml    — local stack: PostgreSQL, directory simulator, portal

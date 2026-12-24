@@ -29,7 +29,7 @@ Second workflow: `.github/workflows/security.yml` — every Monday and on demand
 | `timeout-minutes` on every job | a hung job stops after minutes, not hours |
 | Tools pinned (`staticcheck@v0.8.2`, `govulncheck@v1.9.0`, linters of *hygiene*), actions pinned by commit SHA | reproducible, no surprise upgrade; Dependabot raises the SHA and its version comment |
 | Least privilege | no permission at workflow level, each job declares its own; checkouts do not keep the token |
-| Dependabot (weekly, grouped, 7-day cooldown) | one PR per ecosystem: Go modules, Actions, Docker, Terraform, npm (`scripts/visuals`) |
+| Dependabot (weekly, grouped, 7-day cooldown) | one PR per ecosystem: Go modules, Actions, Docker, Terraform |
 
 Typical durations: *lint* ~2 min, *test* ~3 min (race detector), *terraform* ~10 s, *image* ~1–2 min with a warm cache.
 

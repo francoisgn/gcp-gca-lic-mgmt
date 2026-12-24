@@ -7,6 +7,7 @@
 | [belayline-agentic-harness](https://github.com/francoisgn/belayline-agentic-harness) `scripts/repo-settings.py` | Ported and extended as `scripts/repo-settings.py` (repository settings applied by CI; not part of the binary or the image) | MIT — Copyright (c) 2026 francoisgn and Belayline contributors; license text below |
 | Roboto, Open Sans, Lato, Roboto Mono | Loaded at runtime from Google Fonts (not redistributed) | Apache-2.0 / SIL OFL 1.1 |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (Latin subset) | Redistributed in `docs/assets/src/fonts/` and embedded in `docs/assets/banner.svg` and `docs/assets/social-preview.html` (README banner and social preview; not part of the binary or the image) | SIL OFL 1.1 — see `docs/assets/src/fonts/OFL.txt` |
+| [Excalifont](https://plus.excalidraw.com/excalifont) (glyph subset), Copyright (c) 2024 by Excalidraw | Embedded in the SVG files of `docs/diagrams/` (README diagrams; not part of the binary or the image) | [SIL OFL 1.1](https://openfontlicense.org) |
 | Go modules listed in `go.mod` (Google Cloud client libraries, pgx, yaml.v3, golang.org/x/…) | Compiled into the binary | Apache-2.0, BSD-3-Clause or MIT — see each module |
 
 `go-licenses report ./...` lists the exact license of every Go dependency.
