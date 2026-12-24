@@ -44,12 +44,3 @@ updates:
     open-pull-requests-limit: 5
     groups:
       terraform: { patterns: ["*"] }
-
-  # Node tooling that renders the documentation visuals (not shipped in the image).
-  - package-ecosystem: npm
-    directory: /scripts/visuals
-    schedule: { interval: weekly, day: monday }
-    cooldown: { default-days: 7 }
-    open-pull-requests-limit: 5
-    groups:
-      visuals: { patterns: ["*"] }
